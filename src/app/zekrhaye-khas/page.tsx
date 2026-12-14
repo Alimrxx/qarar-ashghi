@@ -12,11 +12,13 @@ import {
   fa,
   formatHijri,
   formatJalali,
+  fromKey,
   getRajabWindow,
   parseDigits,
 } from "@/lib/dates";
 import { Bar, Islimi, Reveal, SectionHead } from "@/components/ui";
 import { SpecialCard } from "@/components/special-card";
+import { PageClockBadge } from "@/components/live-clock";
 
 type Draft = {
   title: string;
@@ -60,8 +62,10 @@ export default function ZekrhayeKhasPage() {
   const [draft, setDraft] = useState<Draft>(emptyDraft());
   const [flash, setFlash] = useState<string | null>(null);
 
+  const hijriOffset = store.settings.rajab.hijriOffset ?? 0;
+
   const data = useMemo(() => {
-    const w = getRajabWindow(new Date(), store.settings.rajab);
+    const w = getRajabWindow(fromKey(today), store.settings.rajab);
     let totalDone = 0;
     let activeDays = 0;
     let doneToday = 0;
@@ -80,7 +84,7 @@ export default function ZekrhayeKhasPage() {
     return { w, totalDone, activeDays, doneToday, daysWithActivity: dates.size };
   }, [store.settings.rajab, specials, specialCounts, today]);
 
-  const now = new Date();
+  const now = fromKey(today);
   const field =
     "w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 text-[14px] outline-none transition-colors focus:border-[#c9a227]";
 
@@ -143,17 +147,18 @@ export default function ZekrhayeKhasPage() {
               کاملاً مستقل خودشان را دارند و تاریخچه‌شان روزانه ذخیره می‌شود.
             </p>
           </div>
-          <div className="flex gap-6 text-[#a9bdb4]">
+          <div className="flex flex-wrap gap-x-6 gap-y-3 text-[#a9bdb4]">
+            <PageClockBadge />
             <div>
               <div className="text-[11px]">تاریخ شمسی</div>
               <div className="num mt-1 text-[13.5px] font-bold text-[#f7f2e8]" suppressHydrationWarning>
-                {formatJalali(now)}
+                {formatJalali(now, true)}
               </div>
             </div>
             <div>
               <div className="text-[11px]">تاریخ قمری</div>
               <div className="num mt-1 text-[13.5px] font-bold text-[#f7f2e8]" suppressHydrationWarning>
-                {formatHijri(now)}
+                {formatHijri(now, hijriOffset)}
               </div>
             </div>
             <div>

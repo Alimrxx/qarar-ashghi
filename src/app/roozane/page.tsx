@@ -5,19 +5,28 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Clock, ListOrdered, Timer } from "lucide-react";
 import { useStore, daySummary, dhikrProgress } from "@/lib/store";
-import { fa, formatHijri, formatJalali, getRajabWindow } from "@/lib/dates";
-import { Bar, Islimi, Reveal, SectionHead, Skeleton } from "@/components/ui";
+import {
+  fa,
+  formatHijri,
+  formatJalali,
+  fromKey,
+  getRajabWindow,
+} from "@/lib/dates";
+import { Bar, Islimi, Reveal, Skeleton } from "@/components/ui";
 import { DhikrCard } from "@/components/dhikr-card";
+import { PageClockBadge } from "@/components/live-clock";
 
 export default function RozanePage() {
-  const { store, ready, counts, bump, setCount, resetDhikr } = useStore();
+  const { store, ready, today, counts, bump, setCount, resetDhikr } = useStore();
+  const hijriOffset = store.settings.rajab.hijriOffset ?? 0;
 
   const data = useMemo(() => {
+    const now = fromKey(today);
     const dhikrs = [...store.dhikrs].sort((a, b) => a.order - b.order);
     const summary = daySummary(dhikrs, counts);
-    const rajab = getRajabWindow(new Date(), store.settings.rajab);
-    return { dhikrs, summary, rajab };
-  }, [store.dhikrs, store.settings.rajab, counts]);
+    const rajab = getRajabWindow(now, store.settings.rajab);
+    return { now, dhikrs, summary, rajab };
+  }, [store.dhikrs, store.settings.rajab, counts, today]);
 
   if (!ready) {
     return (
@@ -34,9 +43,8 @@ export default function RozanePage() {
     );
   }
 
-  const { dhikrs, summary, rajab } = data;
+  const { now, dhikrs, summary, rajab } = data;
   const allDone = summary.allDone;
-  const now = new Date();
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 pb-24 pt-10 sm:px-6">
@@ -57,17 +65,18 @@ export default function RozanePage() {
               دارد و تمام تغییرات به‌صورت خودکار ذخیره می‌شود.
             </p>
           </div>
-          <div className="flex gap-6 text-[#a9bdb4]">
+          <div className="flex flex-wrap gap-x-6 gap-y-3 text-[#a9bdb4]">
+            <PageClockBadge />
             <div>
               <div className="text-[11px]">تاریخ شمسی</div>
               <div className="num mt-1 text-[14px] font-bold text-[#f7f2e8]">
-                {formatJalali(now)}
+                {formatJalali(now, true)}
               </div>
             </div>
             <div>
               <div className="text-[11px]">تاریخ قمری</div>
               <div className="num mt-1 text-[14px] font-bold text-[#f7f2e8]">
-                {formatHijri(now)}
+                {formatHijri(now, hijriOffset)}
               </div>
             </div>
             <div>

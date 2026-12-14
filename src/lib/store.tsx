@@ -12,7 +12,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { getRajabWindow, todayKey, type RajabSettings } from "./dates";
+import {
+  fromKey,
+  getRajabWindow,
+  getZonedParts,
+  todayKey,
+  type ClockZone,
+  type RajabSettings,
+} from "./dates";
 import { DEFAULT_SPECIALS, type SpecialDhikr } from "./special";
 import type { CustomDhikr } from "./custom-dhikr";
 
@@ -43,6 +50,8 @@ export type Settings = {
   theme: "light" | "dark";
   rajab: RajabSettings;
   showTimes: boolean;
+  /** منطقهٔ زمانی ساعت و تغییر روز در نیمه‌شب: رسمی ایران (تهران) یا محلی دستگاه */
+  clockZone: ClockZone;
 };
 
 export type StoreShape = {
@@ -97,7 +106,7 @@ export const DEFAULT_DHIKRS: Dhikr[] = [
     arabic:
       "أَسْتَغْفِرُ اللَّهَ ذَا الْجَلَالِ وَالْإِكْرَامِ مِنْ جَمِيعِ الذُّنُوبِ وَالْآثَامِ",
     translation:
-      "از خداوند صاحب جلالت و بزرگواری، آمرزش می‌خواهم از همهٔ گناها و لغزش‌ها.",
+      "از خداوند صاحب جلالت و بزرگواری، آمرزش می‌خواهم از همهٔ گناهان و لغزش‌ها.",
     totalMonth: 1000,
     daily: 34,
     minutes: 2,
@@ -106,11 +115,11 @@ export const DEFAULT_DHIKRS: Dhikr[] = [
   },
   {
     id: "istighfar-2",
-    name: "استغفرالله الذی لا اله الا هو",
+    name: "استغفرالله الذی لا اله الا هو وحده لا شریک له",
     arabic:
-      "أَسْتَغْفِرُ اللَّهَ الَّذِي لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ وَأَتُوبُ إِلَيْهِ",
+      "أَسْتَغْفِرُ اللَّهَ الَّذِي لَا إِلَٰهَ إِلَّا هُوَ وَحْدَهُ لَا شَرِيكَ لَهُ وَأَتُوبُ إِلَيْهِ",
     translation:
-      "از خداوندی که جز او معبودی نیست، زنده و برپادارنده است، استغفار می‌کنم و به سوی او بازمی‌گردم.",
+      "از خداوندی که جز او معبودی نیست، یکتاست و شریکی برای او نیست، آمرزش می‌خواهم و به سوی او بازمی‌گردم.",
     totalMonth: 400,
     daily: 14,
     minutes: 2,
@@ -132,9 +141,13 @@ export const DEFAULT_DHIKRS: Dhikr[] = [
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "light",
-  rajab: { mode: "auto", manualStart: "", manualLength: 30 },
+  rajab: { mode: "auto", manualStart: "", manualLength: 30, hijriOffset: 0 },
   showTimes: true,
+  clockZone: "tehran",
 };
+
+const LEGACY_ISTIGHFAR2_AR =
+  "أَسْتَغْفِرُ اللَّهَ الَّذِي لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ وَأَتُوبُ إِلَيْهِ";
 
 function freshStore(): StoreShape {
   return {
@@ -159,7 +172,18 @@ function migrate(raw: unknown): StoreShape {
   const s = raw as Partial<StoreShape>;
   const dhikrs =
     Array.isArray(s.dhikrs) && s.dhikrs.length
-      ? s.dhikrs.map((d, i) => ({ ...DEFAULT_DHIKRS[0], ...d, order: d.order ?? i }))
+      ? s.dhikrs.map((d, i) => {
+          const item = { ...DEFAULT_DHIKRS[0], ...d, order: d.order ?? i };
+          if (item.id === "istighfar-1" && item.translation?.includes("گناها ")) {
+            item.translation = item.translation.replace("گناها ", "گناهان ");
+          }
+          if (item.id === "istighfar-2" && item.arabic === LEGACY_ISTIGHFAR2_AR) {
+            item.name = DEFAULT_DHIKRS[3].name;
+            item.arabic = DEFAULT_DHIKRS[3].arabic;
+            item.translation = DEFAULT_DHIKRS[3].translation;
+          }
+          return item;
+        })
       : base.dhikrs;
   return {
     version: 1,
@@ -264,6 +288,9 @@ type Ctx = {
   storySaved: Record<string, boolean>;
   toggleStoryRead: (id: string) => void;
   toggleStorySaved: (id: string) => void;
+  /* ---- اعلان تغییر روز در نیمه‌شب ---- */
+  dayRolloverKey: string | null;
+  dismissDayRollover: () => void;
 };
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -271,8 +298,21 @@ const StoreCtx = createContext<Ctx | null>(null);
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [store, setStore] = useState<StoreShape>(() => freshStore());
   const [ready, setReady] = useState(false);
-  const [today, setToday] = useState(() => todayKey());
+  const zone: ClockZone = store.settings.clockZone === "local" ? "local" : "tehran";
+  const zoneRef = useRef<ClockZone>(zone);
+  const [today, setToday] = useState(() => todayKey("tehran"));
+  const todayRef = useRef<string>(today);
+  const [dayRolloverKey, setDayRolloverKey] = useState<string | null>(null);
   const first = useRef(true);
+  const lastZoneRef = useRef<ClockZone>(zone);
+
+  useEffect(() => {
+    zoneRef.current = zone;
+  }, [zone]);
+
+  useEffect(() => {
+    todayRef.current = today;
+  }, [today]);
 
   /* بارگذاری از LocalStorage */
   useEffect(() => {
@@ -299,13 +339,72 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [store, ready]);
 
-  /* تغییر روز بدون پاک‌شدن دیروز */
+  /* تغییر دقیق و خودکار روز در ساعت ۰۰:۰۰:۰۰ (۱۲ شب) بدون پاک‌شدن اطلاعات دیروز */
   useEffect(() => {
-    const id = window.setInterval(() => {
-      const k = todayKey();
-      setToday((prev) => (prev === k ? prev : k));
-    }, 30000);
-    return () => window.clearInterval(id);
+    let midnightTimer: number | undefined;
+    let active = true;
+    const zoneChanged = lastZoneRef.current !== zone;
+    lastZoneRef.current = zone;
+
+    const check = (notify: boolean) => {
+      if (!active) return;
+      const parts = getZonedParts(new Date(), zone);
+      if (todayRef.current !== parts.key) {
+        todayRef.current = parts.key;
+        setToday(parts.key);
+        if (notify) setDayRolloverKey(parts.key);
+      }
+      return parts;
+    };
+
+    const scheduleMidnight = () => {
+      if (!active) return;
+      if (midnightTimer !== undefined) window.clearTimeout(midnightTimer);
+      const parts = getZonedParts(new Date(), zone);
+      // زمان‌بندی دقیق تا لحظهٔ ۰۰:۰۰:۰۰ (با سقف ۶۰ ثانیه برای مقاومت در برابر خواب رفتن دستگاه)
+      const wait = Math.min(parts.msUntilMidnight + 25, 60_000);
+      midnightTimer = window.setTimeout(() => {
+        check(true);
+        scheduleMidnight();
+      }, wait);
+    };
+
+    const onWake = () => {
+      check(true);
+      scheduleMidnight();
+    };
+
+    // همگام‌سازی اولیه (اگر فقط منطقهٔ زمانی عوض شده، اعلان نیمه‌شب نشان نده)
+    const initId = window.setTimeout(() => {
+      check(!zoneChanged && ready);
+      scheduleMidnight();
+    }, 0);
+
+    // بررسی سبکِ هر ثانیه (در صورت ثابت بودن روز هیچ رندر مجددی رخ نمی‌دهد)
+    const intervalId = window.setInterval(() => {
+      check(true);
+    }, 1000);
+
+    window.addEventListener("focus", onWake);
+    document.addEventListener("visibilitychange", onWake);
+
+    return () => {
+      active = false;
+      window.clearTimeout(initId);
+      if (midnightTimer !== undefined) window.clearTimeout(midnightTimer);
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", onWake);
+      document.removeEventListener("visibilitychange", onWake);
+    };
+  }, [zone, ready]);
+
+  const dismissDayRollover = useCallback(() => setDayRolloverKey(null), []);
+
+  const resolveDate = useCallback((date?: string) => {
+    if (date) return date;
+    const k = todayKey(zoneRef.current);
+    setToday((prev) => (prev === k ? prev : k));
+    return k;
   }, []);
 
   /* تم */
@@ -344,19 +443,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const setCount = useCallback(
-    (dhikrId: string, value: number, date = today) => {
+    (dhikrId: string, value: number, date?: string) => {
       const v = Math.max(0, Math.round(value) || 0);
-      patchDay(date, (d) => ({
+      patchDay(resolveDate(date), (d) => ({
         ...d,
         counts: { ...d.counts, [dhikrId]: v },
       }));
     },
-    [patchDay, today]
+    [patchDay, resolveDate]
   );
 
   const bump = useCallback(
-    (dhikrId: string, delta: number, date = today) => {
-      patchDay(date, (d) => {
+    (dhikrId: string, delta: number, date?: string) => {
+      patchDay(resolveDate(date), (d) => {
         const cur = d.counts[dhikrId] ?? 0;
         return {
           ...d,
@@ -364,17 +463,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         };
       });
     },
-    [patchDay, today]
+    [patchDay, resolveDate]
   );
 
   const resetDhikr = useCallback(
-    (dhikrId: string, date = today) => {
-      patchDay(date, (d) => ({
+    (dhikrId: string, date?: string) => {
+      patchDay(resolveDate(date), (d) => ({
         ...d,
         counts: { ...d.counts, [dhikrId]: 0 },
       }));
     },
-    [patchDay, today]
+    [patchDay, resolveDate]
   );
 
   const updateDhikr = useCallback((id: string, patch: Partial<Dhikr>) => {
@@ -438,24 +537,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const specialBump = useCallback(
-    (id: string, delta: number, date = today) => {
-      patchSpecial(id, date, (cur) => cur + delta);
+    (id: string, delta: number, date?: string) => {
+      patchSpecial(id, resolveDate(date), (cur) => cur + delta);
     },
-    [patchSpecial, today]
+    [patchSpecial, resolveDate]
   );
 
   const specialSet = useCallback(
-    (id: string, value: number, date = today) => {
-      patchSpecial(id, date, () => Math.max(0, Math.round(value) || 0));
+    (id: string, value: number, date?: string) => {
+      patchSpecial(id, resolveDate(date), () =>
+        Math.max(0, Math.round(value) || 0)
+      );
     },
-    [patchSpecial, today]
+    [patchSpecial, resolveDate]
   );
 
   const specialResetDay = useCallback(
-    (id: string, date = today) => {
-      patchSpecial(id, date, () => 0);
+    (id: string, date?: string) => {
+      patchSpecial(id, resolveDate(date), () => 0);
     },
-    [patchSpecial, today]
+    [patchSpecial, resolveDate]
   );
 
   const specialClearAll = useCallback((id: string) => {
@@ -561,24 +662,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const customBump = useCallback(
-    (id: string, delta: number, date = today) => {
-      patchCustom(id, date, (cur) => cur + delta);
+    (id: string, delta: number, date?: string) => {
+      patchCustom(id, resolveDate(date), (cur) => cur + delta);
     },
-    [patchCustom, today]
+    [patchCustom, resolveDate]
   );
 
   const customSet = useCallback(
-    (id: string, value: number, date = today) => {
-      patchCustom(id, date, () => Math.max(0, Math.round(value) || 0));
+    (id: string, value: number, date?: string) => {
+      patchCustom(id, resolveDate(date), () =>
+        Math.max(0, Math.round(value) || 0)
+      );
     },
-    [patchCustom, today]
+    [patchCustom, resolveDate]
   );
 
   const customResetDay = useCallback(
-    (id: string, date = today) => {
-      patchCustom(id, date, () => 0);
+    (id: string, date?: string) => {
+      patchCustom(id, resolveDate(date), () => 0);
     },
-    [patchCustom, today]
+    [patchCustom, resolveDate]
   );
 
   const customClearHistory = useCallback((id: string) => {
@@ -643,6 +746,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     storySaved: store.storySaved,
     toggleStoryRead,
     toggleStorySaved,
+    dayRolloverKey,
+    dismissDayRollover,
   };
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
@@ -709,10 +814,9 @@ export function daySummary(dhikrs: Dhikr[], counts: Record<string, number>) {
 }
 
 export function useRajab() {
-  const { store, ready } = useStore();
+  const { store, today } = useStore();
   return useMemo(
-    () => getRajabWindow(new Date(), store.settings.rajab),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store.settings.rajab, ready, todayKey()]
+    () => getRajabWindow(fromKey(today), store.settings.rajab),
+    [store.settings.rajab, today]
   );
 }

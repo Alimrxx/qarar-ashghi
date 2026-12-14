@@ -6,23 +6,26 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   BookOpen,
-  CalendarDays,
+  Compass,
+  Download,
   HeartHandshake,
+  Radio,
   RefreshCw,
   Sparkles,
 } from "lucide-react";
 import { useStore, daySummary, dhikrProgress } from "@/lib/store";
 import {
   fa,
+  formatGregorian,
   formatHijri,
   formatJalali,
+  fromKey,
   getRajabWindow,
-  keyOf,
-  WEEKDAYS,
 } from "@/lib/dates";
 import { HADITHS } from "@/lib/content";
 import { IMAM_ALI_SAYINGS } from "@/lib/special";
 import { Bar, Islimi, Reveal, SectionHead, Skeleton } from "@/components/ui";
+import { HeroClockCard } from "@/components/live-clock";
 
 /** نشان ذوالفقار — شمایلِ تیغِ دوشاخ */
 function Zulfiqar({ className = "h-8 w-8" }: { className?: string }) {
@@ -86,16 +89,18 @@ function Ring({ value }: { value: number }) {
 }
 
 export default function HomePage() {
-  const { store, ready } = useStore();
+  const { store, ready, today } = useStore();
+  const hijriOffset = store.settings.rajab.hijriOffset ?? 0;
 
   const data = useMemo(() => {
-    const now = new Date();
+    const now = fromKey(today);
     const rajab = getRajabWindow(now, store.settings.rajab);
     const dhikrs = store.dhikrs;
 
     // مجموع انجام‌شده در همهٔ روزهای ثبت‌شده
     let totalDone = 0;
     let fullDays = 0;
+    let activeDays = 0;
     const allDays = Object.values(store.days);
     allDays.forEach((rec) => {
       let sum = 0;
@@ -105,6 +110,7 @@ export default function HomePage() {
         sum += c;
         if (d.daily > 0 && c < d.daily) allComplete = false;
       });
+      if (sum > 0) activeDays += 1;
       totalDone += sum;
       if (allComplete && dhikrs.length > 0) fullDays += 1;
     });
@@ -112,14 +118,16 @@ export default function HomePage() {
     const dailyTarget = dhikrs.reduce((a, d) => a + d.daily, 0);
     const monthTarget = dailyTarget * rajab.totalDays;
     const overall = monthTarget > 0 ? Math.min(totalDone / monthTarget, 1) : 0;
-    const elapsed = Math.max(rajab.elapsed, 1);
+    const daysUpToToday = Math.max(
+      rajab.status === "active" ? rajab.currentDay : rajab.elapsed,
+      1
+    );
     const toToday =
-      dailyTarget * elapsed > 0
-        ? Math.min(totalDone / (dailyTarget * elapsed), 1)
+      dailyTarget * daysUpToToday > 0
+        ? Math.min(totalDone / (dailyTarget * daysUpToToday), 1)
         : 0;
 
-    const tk = keyOf(now);
-    const todayCounts = store.days[tk]?.counts ?? {};
+    const todayCounts = store.days[today]?.counts ?? {};
     const summary = daySummary(dhikrs, todayCounts);
 
     return {
@@ -132,9 +140,9 @@ export default function HomePage() {
       dailyTarget,
       summary,
       todayCounts,
-      daysRecorded: allDays.length,
+      daysRecorded: activeDays,
     };
-  }, [store]);
+  }, [store, today]);
 
   const { rajab, now } = data;
   const pctOverall = ready ? `${fa(Math.round(data.overall * 100))}٪` : "—";
@@ -214,25 +222,13 @@ export default function HomePage() {
                 فرصتی برای نزدیک‌تر شدن به خداوند
               </motion.p>
 
-              {ready ? (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.8, delay: 0.35 }}
-                  className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-[#a9bdb4]"
-                >
-                  <span className="flex items-center gap-1.5">
-                    <CalendarDays size={14} className="text-[#c9a227]" />
-                    {formatJalali(now, true)}
-                  </span>
-                  <span className="h-3 w-px bg-[#a9bdb4]/40" />
-                  <span>{formatHijri(now)}</span>
-                  <span className="h-3 w-px bg-[#a9bdb4]/40" />
-                  <span className="num">{WEEKDAYS[now.getDay()]}</span>
-                </motion.div>
-              ) : (
-                <div className="mt-7 h-4 w-64 max-w-full animate-pulse rounded-full bg-[#efe6d5]/20" />
-              )}
+              <motion.div
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, delay: 0.32, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <HeroClockCard />
+              </motion.div>
 
               {/* دکمه‌ها */}
               <motion.div
@@ -298,8 +294,12 @@ export default function HomePage() {
                   <div className="mt-1.5 text-[19px] font-extrabold text-[#f7f2e8]">
                     {dayLabel}
                   </div>
-                  <div className="mt-1 text-[12.5px] text-[#a9bdb4]">
-                    {formatJalali(now)} • {formatHijri(now)}
+                  <div className="mt-1 text-[12.5px] leading-6 text-[#a9bdb4]">
+                    {formatJalali(now, true)}
+                  </div>
+                  <div className="text-[12px] text-[#e9c766]">
+                    {formatHijri(now, hijriOffset)} •{" "}
+                    <span className="text-[#9fb5ab]">{formatGregorian(now)}</span>
                   </div>
                 </div>
               </div>
@@ -308,10 +308,33 @@ export default function HomePage() {
 
               <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5">
                 {[
-                  { k: "روزهای سپری‌شده", v: fa(Math.max(rajab.elapsed, 0)), u: "روز" },
-                  { k: "روزهای باقی‌مانده", v: fa(rajab.remaining), u: "روز" },
-                  { k: "پیشرفت کلی برنامه", v: pctOverall.replace("٪", ""), u: "٪" },
-                  { k: "روزهای کامل", v: fa(data.fullDays), u: "روز" },
+                  {
+                    k: "روزهای سپری‌شده",
+                    v: fa(Math.max(rajab.elapsed, 0)),
+                    u: "روز",
+                    h: rajab.status === "active" ? "روز کاملِ گذشته" : undefined,
+                  },
+                  {
+                    k: "روزهای باقی‌مانده",
+                    v: fa(rajab.remaining),
+                    u: "روز",
+                    h:
+                      rajab.status === "active"
+                        ? `با احتساب امروز (${fa(rajab.remainingAfterToday)} پس از امروز)`
+                        : undefined,
+                  },
+                  {
+                    k: "پیشرفت کلی برنامه",
+                    v: pctOverall.replace("٪", ""),
+                    u: "٪",
+                    h: `از کل ${fa(rajab.totalDays)} روز ماه`,
+                  },
+                  {
+                    k: "روزهای کامل",
+                    v: fa(data.fullDays),
+                    u: "روز",
+                    h: `تکمیل هر ${fa(store.dhikrs.length)} ذکر`,
+                  },
                 ].map((s) => (
                   <div key={s.k}>
                     <dt className="text-[11.5px] text-[#a9bdb4]">{s.k}</dt>
@@ -321,6 +344,11 @@ export default function HomePage() {
                         {s.u}
                       </span>
                     </dd>
+                    {s.h && (
+                      <div className="num mt-1 text-[10px] text-[#7d918a]">
+                        {s.h}
+                      </div>
+                    )}
                   </div>
                 ))}
               </dl>
@@ -638,10 +666,91 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ================= بخش‌های تازه: ذکرهای دلخواه و داستان‌ها ================= */}
+      {/* ================= بخش‌های ویژه: زیارت آنلاین، پخش زنده، ذکرهای دلخواه و داستان‌ها ================= */}
       <section className="mx-auto mt-20 max-w-[1280px] px-4 sm:px-6">
         <div className="grid gap-5 md:grid-cols-2">
           <Reveal>
+            <Link
+              href="/ziyarat-online"
+              className="group relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-[#c9a227]/40 bg-gradient-to-bl from-[#073b2c] to-[#04231a] p-6 text-[#efe6d5] transition-all duration-500 hover:-translate-y-1 hover:border-[#e9c766] sm:p-7"
+            >
+              <img
+                src="/images/najaf-hero.jpg"
+                alt="زیارت آنلاین حرم امام علی (ع)"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-22 transition-transform duration-700 group-hover:scale-105"
+                loading="lazy"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#04231a]/92 via-[#04231a]/78 to-[#04231a]/55" />
+              <div className="relative">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#e9c766]/40 bg-[#c9a227]/15 text-[#e9c766]">
+                    <Compass size={20} />
+                  </div>
+                  <span className="rounded-full border border-[#6fbfa4]/40 bg-[#1e8b6a]/20 px-3 py-0.5 text-[10.5px] font-bold text-[#6fbfa4]">
+                    تور مجازی ۳۶۰°
+                  </span>
+                </div>
+                <h3 className="mt-4 text-[19px] font-extrabold text-[#f7f2e8]">
+                  زیارت آنلاین — حرم امام علی (ع) و امام رضا (ع)
+                </h3>
+                <p className="mt-2 text-[13.5px] leading-7 text-[#c2d4cc]">
+                  بدون خروج از سایت، مستقیماً داخل برنامه در صحن و بارگاه مطهر
+                  امیرالمؤمنین (ع) در نجف اشرف و حرم امام رضا (ع) در مشهد مقدس
+                  قدم بزنید و زیارت‌نامهٔ هر حرم را همراه آن بخوانید.
+                </p>
+              </div>
+              <div className="relative mt-5 inline-flex items-center gap-1.5 text-[13.5px] font-bold text-[#e9c766]">
+                ورود به زیارت آنلاین
+                <ArrowLeft
+                  size={15}
+                  className="transition-transform duration-300 group-hover:-translate-x-1"
+                />
+              </div>
+            </Link>
+          </Reveal>
+
+          <Reveal delay={0.06}>
+            <Link
+              href="/pakhsh-zende"
+              className="group relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-[#c9a227]/40 bg-gradient-to-bl from-[#0b2a22] to-[#04231a] p-6 text-[#efe6d5] transition-all duration-500 hover:-translate-y-1 hover:border-[#e9c766] sm:p-7"
+            >
+              <img
+                src="/images/karbala.jpg"
+                alt="پخش زنده حرم‌های مطهر"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-22 transition-transform duration-700 group-hover:scale-105"
+                loading="lazy"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#04231a]/92 via-[#04231a]/78 to-[#04231a]/55" />
+              <div className="relative">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#e9c766]/40 bg-[#c9a227]/15 text-[#e9c766]">
+                    <Radio size={20} />
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ef4444]/45 bg-[#ef4444]/18 px-3 py-0.5 text-[10.5px] font-bold text-[#fecaca]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#ef4444]" />
+                    ۹ حرم • زنده
+                  </span>
+                </div>
+                <h3 className="mt-4 text-[19px] font-extrabold text-[#f7f2e8]">
+                  پخش زندهٔ حرم‌های مطهر
+                </h3>
+                <p className="mt-2 text-[13.5px] leading-7 text-[#c2d4cc]">
+                  تماشای زندهٔ حرم امام علی، امام حسین، امام رضا، کاظمین، سامرا،
+                  حضرت عباس، حضرت معصومه، مکه و مدینه در داخل خود برنامه همراه
+                  با سلام و زیارت کوتاه.
+                </p>
+              </div>
+              <div className="relative mt-5 inline-flex items-center gap-1.5 text-[13.5px] font-bold text-[#e9c766]">
+                تماشای پخش زنده
+                <ArrowLeft
+                  size={15}
+                  className="transition-transform duration-300 group-hover:-translate-x-1"
+                />
+              </div>
+            </Link>
+          </Reveal>
+
+          <Reveal delay={0.1}>
             <Link
               href="/zekrhaye-delkhah"
               className="group relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-[#c9a227]/35 bg-[var(--panel-solid)] p-6 transition-all duration-500 hover:-translate-y-1 hover:border-[#c9a227] sm:p-7"
@@ -709,11 +818,21 @@ export default function HomePage() {
 
       {/* ================= حرم‌ها ================= */}
       <section className="mx-auto mt-20 max-w-[1280px] px-4 sm:px-6">
-        <SectionHead
-          eyebrow="SHRINES"
-          title="خانه‌های خدا روی زمین"
-          desc="سه حرم مطهر اهل‌بیت(ع) که نام‌شان با ماه رجب گره خورده است."
-        />
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <SectionHead
+            eyebrow="SHRINES"
+            title="خانه‌های خدا روی زمین"
+            desc="سه حرم مطهر اهل‌بیت(ع) که نام‌شان با ماه رجب گره خورده است."
+          />
+          <a
+            href="/api/download-images"
+            download="qarar-ashghi-images.zip"
+            className="inline-flex items-center gap-2 rounded-full border border-[#c9a227]/55 bg-[#c9a227]/10 px-5 py-2.5 text-[13px] font-bold text-[#8a6e1c] transition-all hover:-translate-y-0.5 hover:bg-[#c9a227]/20 dark:text-[#e9c766]"
+          >
+            <Download size={15} />
+            دانلود همهٔ تصاویر برنامه (ZIP)
+          </a>
+        </div>
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {[
             {

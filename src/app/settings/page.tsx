@@ -10,10 +10,22 @@ import {
   AlertTriangle,
   Timer,
   Database,
+  Clock,
+  Download,
+  Images,
 } from "lucide-react";
 import { useStore, DEFAULT_DHIKRS } from "@/lib/store";
-import { fa, formatJalali, getRajabWindow } from "@/lib/dates";
+import {
+  fa,
+  formatGregorian,
+  formatHijri,
+  formatJalali,
+  fromKey,
+  getRajabWindow,
+  parseDigits,
+} from "@/lib/dates";
 import { Islimi, Reveal, SectionHead, Skeleton } from "@/components/ui";
+import { HeaderClock } from "@/components/live-clock";
 
 type Draft = {
   name: string;
@@ -37,6 +49,7 @@ export default function SettingsPage() {
   const {
     store,
     ready,
+    today,
     setSettings,
     updateDhikr,
     addDhikr,
@@ -61,8 +74,10 @@ export default function SettingsPage() {
     );
   }
 
-  const w = getRajabWindow(new Date(), store.settings.rajab);
-  const dark = store.settings.theme === "dark";
+  const now = fromKey(today);
+  const hijriOffset = store.settings.rajab.hijriOffset ?? 0;
+  const clockZone = store.settings.clockZone ?? "tehran";
+  const w = getRajabWindow(now, store.settings.rajab);
 
   const flash = (msg: string) => {
     setSaved(msg);
@@ -88,9 +103,9 @@ export default function SettingsPage() {
       name: draft.name.trim() || "ذکر بدون نام",
       arabic: draft.arabic.trim(),
       translation: draft.translation.trim() || undefined,
-      daily: Math.max(0, Number(draft.daily) || 0),
-      totalMonth: Math.max(0, Number(draft.totalMonth) || 0),
-      minutes: Math.max(0, Number(draft.minutes) || 0),
+      daily: Math.max(0, parseDigits(draft.daily) || 0),
+      totalMonth: Math.max(0, parseDigits(draft.totalMonth) || 0),
+      minutes: Math.max(0, parseDigits(draft.minutes) || 0),
     });
     setEditing(null);
     flash("ذکر با موفقیت ویرایش شد");
@@ -103,9 +118,9 @@ export default function SettingsPage() {
       name: newDhikr.name.trim(),
       arabic: newDhikr.arabic.trim(),
       translation: newDhikr.translation.trim() || undefined,
-      daily: Math.max(1, Number(newDhikr.daily) || 10),
-      totalMonth: Math.max(1, Number(newDhikr.totalMonth) || 300),
-      minutes: Math.max(1, Number(newDhikr.minutes) || 1),
+      daily: Math.max(1, parseDigits(newDhikr.daily) || 10),
+      totalMonth: Math.max(1, parseDigits(newDhikr.totalMonth) || 300),
+      minutes: Math.max(1, parseDigits(newDhikr.minutes) || 1),
       core: false,
     });
     setNewDhikr(emptyDraft());
@@ -172,6 +187,48 @@ export default function SettingsPage() {
               زمان‌ها تخمینی‌اند؛ با خاموش کردن این گزینه، زمان هر ذکر در
               کارت‌ها پنهان می‌شود.
             </p>
+
+            {/* ساعت و منطقهٔ زمانی */}
+            <div className="mt-5 border-t border-dashed border-[var(--line)] pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-[13.5px] font-extrabold">
+                  <Clock size={15} className="text-[#c9a227]" />
+                  ساعت و زمان تغییر روز (۰۰:۰۰)
+                </span>
+                <HeaderClock className="inline-flex" />
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                {(
+                  [
+                    { id: "tehran", label: "رسمی ایران (تهران)" },
+                    { id: "local", label: "ساعت محلی دستگاه" },
+                  ] as const
+                ).map((z) => {
+                  const on = clockZone === z.id;
+                  return (
+                    <button
+                      key={z.id}
+                      type="button"
+                      onClick={() => {
+                        setSettings({ clockZone: z.id });
+                        flash("منطقهٔ زمانی ساعت به‌روز شد");
+                      }}
+                      className={`rounded-xl border px-3 py-2.5 text-[12.5px] font-bold transition-all ${
+                        on
+                          ? "border-[#c9a227] bg-[#c9a227]/12 text-[#8a6e1c] dark:text-[#e9c766]"
+                          : "border-[var(--line)] text-[var(--fg-2)] hover:border-[#c9a227]/60"
+                      }`}
+                    >
+                      {z.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2.5 text-[11.5px] leading-6 text-[var(--fg-2)]">
+                رأس ساعت ۱۲ شب (۰۰:۰۰:۰۰) تاریخ تمام صفحات و شمارنده‌های روزانه
+                به‌صورت خودکار به روز بعد می‌روند و اطلاعات روز قبل حفظ می‌شود.
+              </p>
+            </div>
           </section>
         </Reveal>
 
@@ -201,7 +258,7 @@ export default function SettingsPage() {
                         : "border-[var(--line)] text-[var(--fg-2)] hover:border-[#c9a227]/60"
                     }`}
                   >
-                    {m === "auto" ? "خودکار (تقویم قمری)" : "دستی"}
+                    {m === "auto" ? "خودکار (رسمی ایران)" : "دستی"}
                   </button>
                 );
               })}
@@ -251,12 +308,65 @@ export default function SettingsPage() {
                 </div>
               </div>
             ) : (
-              <div className="mt-4 rounded-2xl bg-[#0e5c46]/[0.07] px-4 py-3.5 text-[13px] leading-7 text-[var(--fg-2)]">
-                شروع ماه رجب بر اساس تقویم قمریِ امروز محاسبه می‌شود:{" "}
-                <b className="num text-[var(--fg)]">{formatJalali(w.start)}</b>{" "}
-                تا <b className="num text-[var(--fg)]">{formatJalali(w.end)}</b>{" "}
-                — مجموع <b className="num text-[var(--fg)]">{fa(w.totalDays)}</b>{" "}
-                روز.
+              <div className="mt-4 space-y-3">
+                <div className="rounded-2xl bg-[#0e5c46]/[0.07] px-4 py-3.5 text-[13px] leading-7 text-[var(--fg-2)]">
+                  <div>
+                    امروز:{" "}
+                    <b className="num text-[var(--fg)]">
+                      {formatJalali(now, true)}
+                    </b>{" "}
+                    •{" "}
+                    <b className="num text-[#8a6e1c] dark:text-[#e9c766]">
+                      {formatHijri(now, hijriOffset)}
+                    </b>{" "}
+                    • <span className="num">{formatGregorian(now)}</span>
+                  </div>
+                  <div className="mt-1">
+                    بازهٔ ماه رجب {fa(w.hijriYear)} (مطابق تقویم رسمی ایران /
+                    Time.ir):{" "}
+                    <b className="num text-[var(--fg)]">
+                      {formatJalali(w.start, true)}
+                    </b>{" "}
+                    تا{" "}
+                    <b className="num text-[var(--fg)]">
+                      {formatJalali(w.end, true)}
+                    </b>{" "}
+                    — مجموع{" "}
+                    <b className="num text-[var(--fg)]">{fa(w.totalDays)}</b>{" "}
+                    روز.
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    className="mb-1.5 block text-[12px] font-bold text-[var(--fg-2)]"
+                    htmlFor="hijri-offset"
+                  >
+                    تنظیم اختلاف رؤیت هلال (اختیاری)
+                  </label>
+                  <select
+                    id="hijri-offset"
+                    className={field}
+                    value={hijriOffset}
+                    onChange={(e) => {
+                      setSettings({
+                        rajab: {
+                          ...store.settings.rajab,
+                          hijriOffset: Number(e.target.value),
+                        },
+                      });
+                      flash("تنظیم تاریخ قمری ذخیره شد");
+                    }}
+                  >
+                    <option value={-2}>۲ روز عقب‌تر (−۲)</option>
+                    <option value={-1}>۱ روز عقب‌تر (−۱)</option>
+                    <option value={0}>
+                      بدون اختلاف — دقیقاً مطابق تقویم رسمی ایران (Time.ir)
+                    </option>
+                    <option value={1}>۱ روز جلوتر (+۱)</option>
+                    <option value={2}>۲ روز جلوتر (+۲)</option>
+                  </select>
+                </div>
               </div>
             )}
           </section>
@@ -548,6 +658,58 @@ export default function SettingsPage() {
                 </div>
               );
             })}
+          </div>
+        </section>
+      </Reveal>
+
+      {/* ===== دانلود فایل زیپ تصاویر برنامه ===== */}
+      <Reveal className="mt-6">
+        <section className="relative overflow-hidden rounded-3xl border border-[#c9a227]/45 bg-[var(--panel)] p-6">
+          <div className="tile-pattern pointer-events-none absolute inset-0 opacity-[0.05]" />
+          <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-2xl">
+              <div className="flex items-center gap-2">
+                <Images size={18} className="text-[#c9a227]" />
+                <h2 className="text-[16px] font-extrabold">
+                  دانلود تصاویر برنامه (فایل ZIP)
+                </h2>
+              </div>
+              <p className="mt-2 text-[13px] leading-7 text-[var(--fg-2)]">
+                تمام ۱۰ تصویر باکیفیت استفاده‌شده در «قرار عاشقی» در یک فایل زیپ
+                آماده قرار گرفته است (به‌همراه فایل راهنما برای قرار دادن در
+                مسیر <code dir="ltr" className="rounded bg-[var(--bg-2)] px-1.5 py-0.5 text-[11.5px]">public/images/</code>).
+              </p>
+              <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-[var(--fg-2)]">
+                {[
+                  "حرم امام علی (ع) — نجف",
+                  "حرم امام حسین (ع) — کربلا",
+                  "حرم حضرت عباس (ع) — کربلا",
+                  "حرم امام رضا (ع) — مشهد",
+                  "حرم کاظمین (ع) — بغداد",
+                  "حرم عسکریین (ع) — سامرا",
+                  "حرم حضرت معصومه (س) — قم",
+                  "مسجدالحرام — مکه",
+                  "مسجدالنبی (ص) — مدینه",
+                  "شبستان و کاشی‌کاری مسجد",
+                ].map((label) => (
+                  <span
+                    key={label}
+                    className="rounded-full border border-[var(--line)] bg-[var(--bg)]/70 px-2.5 py-1"
+                  >
+                    {label}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <a
+              href="/api/download-images"
+              download="qarar-ashghi-images.zip"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-l from-[#8a6e1c] via-[#c9a227] to-[#e9c766] px-6 py-3.5 text-[14px] font-extrabold text-[#061710] shadow-[0_16px_34px_-18px_rgba(201,162,39,0.95)] transition-transform hover:-translate-y-0.5"
+            >
+              <Download size={17} />
+              دانلود فایل زیپ (۴.۴ مگابایت)
+            </a>
           </div>
         </section>
       </Reveal>

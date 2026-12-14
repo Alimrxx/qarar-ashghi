@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Minus, Plus, RotateCcw, PenLine } from "lucide-react";
 import { dhikrProgress, type Dhikr } from "@/lib/store";
-import { fa } from "@/lib/dates";
+import { fa, parseDigits } from "@/lib/dates";
 import { Bar } from "./ui";
 
 type Props = {
@@ -42,7 +42,7 @@ export function DhikrCard({
   };
 
   const commitManual = () => {
-    const v = Number(draft.replace(/[^\d]/g, ""));
+    const v = parseDigits(draft);
     if (!Number.isNaN(v)) onSet(Math.max(0, Math.round(v)));
     setEditing(false);
   };
@@ -207,7 +207,6 @@ export function DhikrCard({
           <button
             type="button"
             onClick={() => {
-              if (editing) setEditing(false);
               setDraft(String(count));
               setEditing((v) => !v);
             }}

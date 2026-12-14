@@ -10,15 +10,15 @@ import {
   CalendarRange,
   CheckCircle2,
 } from "lucide-react";
-import { useStore, daySummary, dhikrProgress } from "@/lib/store";
-import { addDays, fa, formatJalali, getRajabWindow, keyOf } from "@/lib/dates";
+import { useStore, daySummary } from "@/lib/store";
+import { addDays, fa, fromKey, getRajabWindow, keyOf } from "@/lib/dates";
 import { Bar, Islimi, Reveal, SectionHead, Skeleton } from "@/components/ui";
 
 export default function GozareshPage() {
-  const { store, ready } = useStore();
+  const { store, ready, today } = useStore();
 
   const d = useMemo(() => {
-    const now = new Date();
+    const now = fromKey(today);
     const w = getRajabWindow(now, store.settings.rajab);
     const dhikrs = [...store.dhikrs].sort((a, b) => a.order - b.order);
     const dailyTarget = dhikrs.reduce((a, x) => a + x.daily, 0);
@@ -44,21 +44,19 @@ export default function GozareshPage() {
       if (!best || x.summary.doneTotal > best.summary.doneTotal) best = x;
     });
 
-    // روزهای متوالی فعالیت
+    // روزهای متوالی فعالیت (تا امروز، یا تا دیروز اگر امروز هنوز آغاز نشده است)
     let streak = 0;
-    for (let i = days.length - 1; i >= 0; i--) {
-      if (days[i].hasAny) streak++;
-      else if (streak > 0) break;
-      else if (w.status === "active" && days[i].date > now) continue;
-      else break;
-    }
-    if (streak === 0) {
-      // اگر از انتها روزی نبود، از نزدیک‌ترین روز فعال به عقب بشمار
-      let i = days.length - 1;
-      while (i >= 0 && !days[i].hasAny) i--;
-      while (i >= 0 && days[i].hasAny) {
-        streak++;
-        i--;
+    if (w.status === "active") {
+      const todayIdx = w.currentDay - 1;
+      const startIdx = days[todayIdx]?.hasAny ? todayIdx : todayIdx - 1;
+      for (let i = startIdx; i >= 0; i--) {
+        if (days[i].hasAny) streak++;
+        else break;
+      }
+    } else if (w.status === "after") {
+      for (let i = days.length - 1; i >= 0; i--) {
+        if (days[i].hasAny) streak++;
+        else break;
       }
     }
 
@@ -83,7 +81,9 @@ export default function GozareshPage() {
         (a, r) => a + (r.counts[x.id] ?? 0),
         0
       );
-      const expected = x.daily * Math.max(w.elapsed, 1);
+      const expected =
+        x.daily *
+        Math.max(w.status === "active" ? w.currentDay : w.elapsed, 1);
       return {
         dhikr: x,
         done,
@@ -116,7 +116,7 @@ export default function GozareshPage() {
       monthFinished,
       activeDays: active.length,
     };
-  }, [store]);
+  }, [store, today]);
 
   if (!ready) {
     return (
@@ -202,7 +202,9 @@ export default function GozareshPage() {
                 <h2 className="mt-2 text-[clamp(1.3rem,3vw,1.9rem)] font-extrabold leading-snug">
                   {d.monthFinished
                     ? "ماه رجب به پایان رسید — اینک کارنامهٔ شما"
-                    : `${fa(d.w.elapsed)} روز از ${fa(d.w.totalDays)} روز گذشته است`}
+                    : d.w.status === "active"
+                      ? `امروز روز ${fa(d.w.currentDay)} از ${fa(d.w.totalDays)} رجب (${fa(d.w.elapsed)} روز کامل گذشته)`
+                      : "ماه رجب هنوز آغاز نشده است"}
                 </h2>
                 <p className="mt-2 max-w-md text-[13px] leading-7 text-[#a9bdb4]">
                   {d.activeDays > 0

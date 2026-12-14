@@ -26,9 +26,10 @@ import {
   type CustomDhikrCategory,
   type PresetDhikr,
 } from "@/lib/custom-dhikr";
-import { fa, formatHijri, formatJalali, parseDigits } from "@/lib/dates";
+import { fa, formatHijri, formatJalali, fromKey, parseDigits } from "@/lib/dates";
 import { Chip, Islimi, Reveal, SectionHead } from "@/components/ui";
 import { CustomDhikrCard } from "@/components/custom-dhikr-card";
+import { PageClockBadge } from "@/components/live-clock";
 
 type Draft = {
   title: string;
@@ -54,6 +55,7 @@ type ListFilter = "all" | "pending" | "done-today" | "finished";
 
 export default function ZekrhayeDelkhahPage() {
   const {
+    store,
     ready,
     today,
     customDhikrs,
@@ -198,7 +200,8 @@ export default function ZekrhayeDelkhahPage() {
     setTuneIntention("");
   };
 
-  const now = new Date();
+  const now = fromKey(today);
+  const hijriOffset = store.settings.rajab.hijriOffset ?? 0;
   const field =
     "w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 text-[14px] outline-none transition-colors focus:border-[#c9a227]";
 
@@ -237,14 +240,15 @@ export default function ZekrhayeDelkhahPage() {
               این بخش کاملاً مستقل از برنامهٔ روزانهٔ ماه رجب است.
             </p>
           </div>
-          <div className="flex gap-6 text-[#a9bdb4]">
+          <div className="flex flex-wrap gap-x-6 gap-y-3 text-[#a9bdb4]">
+            <PageClockBadge />
             <div>
               <div className="text-[11px]">تاریخ شمسی</div>
               <div
                 className="num mt-1 text-[13.5px] font-bold text-[#f7f2e8]"
                 suppressHydrationWarning
               >
-                {formatJalali(now)}
+                {formatJalali(now, true)}
               </div>
             </div>
             <div>
@@ -253,7 +257,7 @@ export default function ZekrhayeDelkhahPage() {
                 className="num mt-1 text-[13.5px] font-bold text-[#f7f2e8]"
                 suppressHydrationWarning
               >
-                {formatHijri(now)}
+                {formatHijri(now, hijriOffset)}
               </div>
             </div>
           </div>

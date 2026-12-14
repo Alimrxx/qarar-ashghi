@@ -4,18 +4,18 @@ import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { BookOpen, Check, MapPin } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { addDays, fa, formatHijri, formatJalali, getRajabWindow } from "@/lib/dates";
-import { AMALS, AMAL_GROUPS, HADITHS, OCCASIONS } from "@/lib/content";
+import { addDays, fa, formatJalali, fromKey, getRajabWindow } from "@/lib/dates";
+import { AMALS, AMAL_GROUPS, HADITHS, getRajabOccasions } from "@/lib/content";
 import { Chip, Islimi, Reveal, SectionHead, Skeleton } from "@/components/ui";
 
 export default function AamalPage() {
-  const { store, ready, toggleAmal } = useStore();
+  const { store, ready, today, toggleAmal } = useStore();
   const [group, setGroup] = useState<string>("همه");
 
-  const w = useMemo(
-    () => getRajabWindow(new Date(), store.settings.rajab),
-    [store.settings.rajab]
-  );
+  const { w, occasions } = useMemo(() => {
+    const win = getRajabWindow(fromKey(today), store.settings.rajab);
+    return { w: win, occasions: getRajabOccasions(win.start, false, win.totalDays) };
+  }, [store.settings.rajab, today]);
 
   if (!ready) {
     return (
@@ -44,7 +44,7 @@ export default function AamalPage() {
       <Reveal className="mt-8">
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-bl from-[#073b2c] to-[#04231a] p-6 text-[#efe6d5] sm:p-8">
           <img
-            src="images/karbala.jpg"
+            src="/images/karbala.jpg"
             alt="حرم امام حسین(ع) در کربلا"
             className="absolute inset-0 h-full w-full object-cover object-top opacity-25"
             loading="lazy"
@@ -64,40 +64,51 @@ export default function AamalPage() {
               مناسبت‌های مهم ماه رجب
             </h2>
             <p className="mt-2 text-[13px] text-[#a9bdb4]">
-              تاریخ هر مناسبت بر اساس تقویم قمریِ ماه رجب محاسبه شده است.
+              تاریخ‌های ماه رجب {fa(w.hijriYear)} ه‍.ق مطابق تقویم رسمی ایران
+              (Time.ir) و مفاتیح الجنان محاسبه شده است.
             </p>
 
             <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {OCCASIONS.map((o, i) => {
+              {occasions.map((o, i) => {
                 const date = addDays(w.start, o.day - 1);
                 return (
                   <motion.div
-                    key={o.day}
+                    key={o.id}
                     initial={{ opacity: 0, y: 16 }}
                     whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
+                    viewport={{ once: true, amount: "some" }}
                     transition={{
                       duration: 0.55,
                       delay: i * 0.06,
                       ease: [0.16, 1, 0.3, 1],
                     }}
-                    className="group rounded-2xl border border-[#efe6d5]/16 bg-[#efe6d5]/[0.06] p-4 backdrop-blur-sm transition-all duration-500 hover:border-[#c9a227]/70 hover:bg-[#efe6d5]/[0.1]"
+                    className="group flex flex-col rounded-2xl border border-[#efe6d5]/16 bg-[#efe6d5]/[0.06] p-4 backdrop-blur-sm transition-all duration-500 hover:border-[#c9a227]/70 hover:bg-[#efe6d5]/[0.1]"
                   >
-                    <div className="flex items-baseline justify-between">
-                      <span className="num text-[26px] font-extrabold leading-none text-[#e9c766]">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="num flex items-baseline gap-1 text-[26px] font-extrabold leading-none text-[#e9c766]">
                         {fa(o.day)}
+                        <span className="text-[11px] font-bold text-[#c9d9d2]">
+                          رجب
+                        </span>
                       </span>
-                      <span className="rounded-full border border-[#c9a227]/50 px-2 py-0.5 text-[10px] font-bold text-[#e9c766]">
-                        {o.kind}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {o.holiday && (
+                          <span className="rounded-full bg-[#b4443a]/35 px-2 py-0.5 text-[9.5px] font-bold text-[#ffd0cb]">
+                            تعطیل
+                          </span>
+                        )}
+                        <span className="rounded-full border border-[#c9a227]/50 px-2 py-0.5 text-[10px] font-bold text-[#e9c766]">
+                          {o.kind}
+                        </span>
+                      </div>
                     </div>
                     <div className="mt-2.5 text-[13.5px] font-extrabold leading-6">
                       {o.title}
                     </div>
-                    <div className="num mt-1.5 text-[11px] text-[#a9bdb4]">
-                      {formatJalali(date)}
+                    <div className="num mt-1 text-[11px] font-bold text-[#6fbfa4]">
+                      {formatJalali(date, true)}
                     </div>
-                    <p className="mt-2 text-[11.5px] leading-6 text-[#a9bdb4]">
+                    <p className="mt-2 flex-1 text-[11.5px] leading-6 text-[#a9bdb4]">
                       {o.desc}
                     </p>
                   </motion.div>
@@ -195,13 +206,9 @@ export default function AamalPage() {
               <figure className="glass flex h-full flex-col rounded-2xl p-5 transition-all duration-500 hover:-translate-y-1 hover:border-[#c9a227]/50">
                 <BookOpen size={15} className="text-[#c9a227]" />
                 <blockquote
-                  className={`mt-3 flex-1 leading-8 ${
-                    h.source.includes("قرآن")
-                      ? "font-arabic text-[17px] leading-9"
-                      : "text-[14px]"
-                  }`}
-                  dir={h.source.includes("قرآن") ? "rtl" : undefined}
-                  lang={h.source.includes("قرآن") ? "ar" : undefined}
+                  className="mt-3 flex-1 font-arabic text-[17px] leading-9 text-[var(--fg)]"
+                  dir="rtl"
+                  lang="ar"
                 >
                   {h.text}
                 </blockquote>

@@ -7,26 +7,30 @@ import { useStore, daySummary, dhikrProgress } from "@/lib/store";
 import {
   addDays,
   fa,
+  formatGregorian,
   formatHijri,
   formatJalali,
+  formatJalaliShort,
   fromKey,
   getRajabWindow,
   keyOf,
-  toJalali,
   WEEKDAYS,
 } from "@/lib/dates";
-import { OCCASIONS } from "@/lib/content";
+import { getRajabOccasions } from "@/lib/content";
 import { Bar, Islimi, Reveal, SectionHead, Skeleton } from "@/components/ui";
+import { CalendarClockBanner } from "@/components/live-clock";
 
 type Status = "none" | "partial" | "full";
 
 export default function TaqvimPage() {
-  const { store, ready } = useStore();
+  const { store, ready, today } = useStore();
   const [selected, setSelected] = useState<string | null>(null);
+  const hijriOffset = store.settings.rajab.hijriOffset ?? 0;
 
   const data = useMemo(() => {
-    const now = new Date();
+    const now = fromKey(today);
     const w = getRajabWindow(now, store.settings.rajab);
+    const occasions = getRajabOccasions(w.start, true, w.totalDays);
     const dhikrs = [...store.dhikrs].sort((a, b) => a.order - b.order);
     const days = Array.from({ length: w.totalDays }, (_, i) => {
       const date = addDays(w.start, i);
@@ -40,16 +44,28 @@ export default function TaqvimPage() {
         : summary.allDone
           ? "full"
           : "partial";
-      return { n: i + 1, date, key, counts, summary, status, hasAny };
+      const dayOccasions = occasions.filter((o) => o.day === i + 1);
+      const isHoliday =
+        date.getDay() === 5 || dayOccasions.some((o) => o.holiday);
+      return {
+        n: i + 1,
+        date,
+        key,
+        counts,
+        summary,
+        status,
+        hasAny,
+        dayOccasions,
+        isHoliday,
+      };
     });
-    const todayKey = keyOf(now);
     const defaultSel =
-      days.find((d) => d.key === todayKey)?.key ??
+      days.find((d) => d.key === today)?.key ??
       [...days].reverse().find((d) => d.hasAny)?.key ??
       days[0]?.key ??
       null;
-    return { w, days, dhikrs, todayKey, defaultSel };
-  }, [store]);
+    return { w, days, dhikrs, todayKey: today, defaultSel };
+  }, [store, today]);
 
   if (!ready) {
     return (
@@ -66,9 +82,7 @@ export default function TaqvimPage() {
   const lead = (w.start.getDay() - 6 + 7) % 7;
   const fullCount = days.filter((d) => d.status === "full").length;
   const partialCount = days.filter((d) => d.status === "partial").length;
-  const selOccasion = sel
-    ? OCCASIONS.find((o) => o.day === sel.n && w.status !== "before")
-    : undefined;
+  const selOccasions = sel?.dayOccasions ?? [];
 
   const tone: Record<Status, string> = {
     full: "border-[#1e8b6a] bg-[linear-gradient(160deg,#1e8b6a,#0e5c46)] text-[#f7f2e8] shadow-[0_14px_30px_-18px_rgba(30,139,106,0.95)]",
@@ -82,8 +96,11 @@ export default function TaqvimPage() {
       <SectionHead
         eyebrow="RAJAB CALENDAR"
         title="تقویم و تاریخچهٔ ماه رجب"
-        desc={`تمام ${fa(w.totalDays)} روز ماه رجب اینجا ثبت می‌شود. روزهای کامل سبز، روزهای ناقص طلایی و روزهایی که هنوز شروع نشده‌اند خاکستری‌اند. روی هر روز بزنید تا جزئیات کامل آن را ببینید.`}
+        desc={`تمام ${fa(w.totalDays)} روز ماه رجب مطابق تقویم رسمی ایران (Time.ir) اینجا نمایش داده می‌شود و رأس ساعت ۰۰:۰۰ (۱۲ شب) به‌صورت خودکار به روز بعد می‌رود. روزهای کامل سبز، روزهای ناقص طلایی و روزهای شروع‌نشده خاکستری‌اند.`}
       />
+
+      {/* ساعت زنده و تاریخ دقیق امروز */}
+      <CalendarClockBanner />
 
       {/* نوار خلاصه */}
       <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -114,13 +131,26 @@ export default function TaqvimPage() {
         <div className="rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-4 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-[11px] font-bold tracking-[0.24em] text-[#8a6e1c]">
-                {w.hijriYear} ه‍.ق
+              <div className="num text-[11px] font-bold tracking-[0.18em] text-[#8a6e1c] dark:text-[#e9c766]">
+                {fa(w.hijriYear)} ه‍.ق • تقویم رسمی ایران
               </div>
               <h2 className="mt-1 text-[19px] font-extrabold">ماه رجب</h2>
             </div>
-            <div className="num text-[12.5px] text-[var(--fg-2)]">
-              {formatJalali(w.start)} — {formatJalali(w.end)}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="num text-[12.5px] text-[var(--fg-2)]">
+                {formatJalali(w.start)} تا {formatJalali(w.end)}
+              </span>
+              {selected &&
+                selected !== todayKey &&
+                days.some((d) => d.key === todayKey) && (
+                  <button
+                    type="button"
+                    onClick={() => setSelected(null)}
+                    className="rounded-full border border-[#c9a227]/60 bg-[#c9a227]/10 px-3 py-1 text-[11px] font-bold text-[#8a6e1c] transition-colors hover:bg-[#c9a227]/20 dark:text-[#e9c766]"
+                  >
+                    امروز
+                  </button>
+                )}
             </div>
           </div>
 
@@ -147,26 +177,43 @@ export default function TaqvimPage() {
                 <motion.button
                   key={d.key}
                   type="button"
-                  onClick={() => setSelected(d.key)}
+                  onClick={() => setSelected(d.key === todayKey ? null : d.key)}
                   whileTap={{ scale: 0.93 }}
                   className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border transition-all duration-300 sm:rounded-2xl ${tone[d.status]} ${
                     active
                       ? "ring-2 ring-[#c9a227] ring-offset-2 ring-offset-[var(--bg)]"
                       : ""
                   }`}
-                  title={`${d.n} رجب — ${fa(d.summary.pct * 100)}٪`}
+                  title={`${fa(d.n)} رجب (${formatJalaliShort(d.date)}) — ${fa(Math.round(d.summary.pct * 100))}٪${d.dayOccasions.length ? ` • ${d.dayOccasions[0].title}` : ""}`}
                 >
-                  <span className="num text-[15px] font-extrabold leading-none sm:text-[17px]">
+                  <span
+                    className={`num text-[14.5px] font-extrabold leading-none sm:text-[17px] ${
+                      d.isHoliday && d.status === "none"
+                        ? "text-[#b4443a] dark:text-[#f08c82]"
+                        : ""
+                    }`}
+                  >
                     {fa(d.n)}
                   </span>
-                  <span className="num mt-1 hidden text-[9.5px] opacity-75 sm:block">
-                    {fa(toJalali(d.date).d)}
+                  <span className="num mt-1 hidden text-[9px] leading-none opacity-80 sm:block">
+                    {formatJalaliShort(d.date)}
                   </span>
+                  {d.dayOccasions.length > 0 && (
+                    <span
+                      className={`absolute left-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${
+                        d.status === "partial" ? "bg-[#061710]" : "bg-[#c9a227]"
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
                   {isToday && (
-                    <span className="absolute -top-1.5 -right-1.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg)] bg-[#b4443a]" />
+                    <span
+                      className="absolute -top-1.5 -right-1.5 h-3 w-3 rounded-full border-2 border-[var(--bg)] bg-[#b4443a]"
+                      title="امروز"
+                    />
                   )}
                   {d.hasAny && (
-                    <span className="num absolute bottom-1 text-[8.5px] font-bold opacity-90">
+                    <span className="num absolute bottom-1 text-[8px] font-bold leading-none opacity-90">
                       {fa(Math.round(d.summary.pct * 100))}٪
                     </span>
                   )}
@@ -189,6 +236,15 @@ export default function TaqvimPage() {
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-[#b4443a]" /> امروز
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#c9a227]" /> دارای مناسبت
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="font-extrabold text-[#b4443a] dark:text-[#f08c82]">
+                ۱۳
+              </span>{" "}
+              تعطیل / جمعه
             </span>
           </div>
         </div>
@@ -215,11 +271,14 @@ export default function TaqvimPage() {
                       <div className="mt-1.5 text-[21px] font-extrabold">
                         {fa(sel.n)} رجب
                       </div>
-                      <div className="num mt-1 text-[12.5px] text-[#a9bdb4]">
+                      <div className="num mt-1 text-[12.5px] text-[#f7f2e8]/90">
                         {formatJalali(sel.date)}
                       </div>
-                      <div className="num text-[12.5px] text-[#a9bdb4]">
-                        {formatHijri(sel.date)}
+                      <div className="num text-[12px] text-[#e9c766]">
+                        {formatHijri(sel.date, hijriOffset)}
+                      </div>
+                      <div className="num text-[11px] text-[#9fb5ab]">
+                        {formatGregorian(sel.date)}
                       </div>
                     </div>
                     <div className="text-left">
@@ -236,17 +295,26 @@ export default function TaqvimPage() {
                   </div>
                 </div>
 
-                {selOccasion && (
-                  <div className="border-b border-[var(--line)] bg-[#c9a227]/10 px-6 py-4">
-                    <div className="flex items-center gap-2 text-[11px] font-bold text-[#8a6e1c]">
-                      <CalendarCheck size={13} /> {selOccasion.kind}
-                    </div>
-                    <div className="mt-1.5 text-[14px] font-extrabold">
-                      {selOccasion.title}
-                    </div>
-                    <p className="mt-1.5 text-[12px] leading-6 text-[var(--fg-2)]">
-                      {selOccasion.desc}
-                    </p>
+                {selOccasions.length > 0 && (
+                  <div className="space-y-3 border-b border-[var(--line)] bg-[#c9a227]/10 px-6 py-4">
+                    {selOccasions.map((occ) => (
+                      <div key={occ.id}>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#8a6e1c] dark:text-[#e9c766]">
+                          <CalendarCheck size={13} /> {occ.kind}
+                          {occ.holiday && (
+                            <span className="rounded-full bg-[#b4443a]/15 px-2 py-0.5 text-[10px] text-[#b4443a] dark:text-[#f08c82]">
+                              تعطیل رسمی
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-1 text-[14px] font-extrabold">
+                          {occ.title}
+                        </div>
+                        <p className="mt-1 text-[12px] leading-6 text-[var(--fg-2)]">
+                          {occ.desc}
+                        </p>
+                      </div>
+                    ))}
                   </div>
                 )}
 
