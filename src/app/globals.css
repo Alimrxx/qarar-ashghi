@@ -1,0 +1,220 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --font-sans: var(--font-vazirmatn), "Vazirmatn", system-ui, sans-serif;
+  --font-arabic: var(--font-amiri), "Amiri", "Times New Roman", serif;
+
+  --color-bg: var(--bg);
+  --color-bg2: var(--bg-2);
+  --color-panel: var(--panel);
+  --color-fg: var(--fg);
+  --color-fg2: var(--fg-2);
+  --color-line: var(--line);
+
+  --color-jade-950: #04231a;
+  --color-jade-900: #073b2c;
+  --color-jade-800: #0b2a22;
+  --color-jade-700: #0e5c46;
+  --color-jade-600: #146b51;
+  --color-jade-500: #1e8b6a;
+  --color-jade-300: #6fbfa4;
+
+  --color-gold: #c9a227;
+  --color-goldlight: #e9c766;
+  --color-golddim: #8a6e1c;
+  --color-tile: #2e86a8;
+  --color-paper: #f7f2e8;
+  --color-cream: #efe6d5;
+  --color-ink: #1c2b26;
+}
+
+:root {
+  --bg: #f7f2e8;
+  --bg-2: #efe6d5;
+  --panel: rgba(255, 253, 248, 0.72);
+  --panel-solid: #fffdf8;
+  --fg: #1c2b26;
+  --fg-2: #56675f;
+  --line: rgba(28, 43, 38, 0.14);
+  --shadow: 0 20px 50px -28px rgba(7, 59, 44, 0.45);
+}
+
+[data-theme="dark"] {
+  --bg: #061710;
+  --bg-2: #0b2a22;
+  --panel: rgba(11, 42, 34, 0.72);
+  --panel-solid: #0e2f26;
+  --fg: #efe6d5;
+  --fg-2: #9fb5ab;
+  --line: rgba(239, 230, 213, 0.16);
+  --shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.8);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-vazirmatn), "Vazirmatn", system-ui, sans-serif;
+    font-feature-settings: "ss01";
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  ::selection {
+    background: #c9a227;
+    color: #061710;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--bg-2);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #0e5c46;
+    border-radius: 99px;
+    border: 2px solid var(--bg-2);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #c9a227;
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* ---------- مواد و سطوح ---------- */
+
+@layer components {
+  .glass {
+    background: var(--panel);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid var(--line);
+  }
+
+  .gold-rule {
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(201, 162, 39, 0.85),
+      transparent
+    );
+  }
+
+  .gold-text {
+    background: linear-gradient(100deg, #8a6e1c 0%, #e9c766 35%, #c9a227 60%, #f2dd9b 85%, #a8831f 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .grain {
+    position: relative;
+  }
+  .grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.35;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  }
+
+  .tile-pattern {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23c9a227' stroke-width='0.9'%3E%3Cpath d='M36 5 L51 21 L67 36 L51 51 L36 67 L21 51 L5 36 L21 21 Z'/%3E%3Cpath d='M21 21 H51 V51 H21 Z'/%3E%3Cpath d='M36 5 V67 M5 36 H67'/%3E%3Ccircle cx='36' cy='36' r='9'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 72px 72px;
+  }
+
+  .islimi-border {
+    border: 1px solid rgba(201, 162, 39, 0.4);
+    box-shadow:
+      inset 0 0 0 1px rgba(201, 162, 39, 0.14),
+      var(--shadow);
+  }
+}
+
+/* ---------- حرکت ---------- */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ringPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+@keyframes shimmer {
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+@keyframes lampFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.anim-rise {
+  animation: rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.anim-lamp {
+  animation: lampFloat 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* تجربهٔ نصب‌شدنی و لمس‌محور در موبایل */
+@media (max-width: 640px) {
+  html, body { min-height: 100%; overscroll-behavior-y: contain; }
+  body { -webkit-tap-highlight-color: transparent; }
+  button, a, [role="button"] { touch-action: manipulation; }
+  input, textarea, select { font-size: 16px; }
+}

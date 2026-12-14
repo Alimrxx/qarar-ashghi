@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "قرار عاشقی | ویژه‌برنامه ماه رجب",
+  "short_name": "قرار عاشقی",
+  "description": "ویژه‌برنامه ماه رجب؛ ذکرشمار روزانه، اعمال، تقویم و گزارش پیشرفت",
+  "lang": "fa-IR",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#f7f2e8",
+  "theme_color": "#073b2c",
+  "icons": [
+    { "src": "/icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
