@@ -13,6 +13,8 @@ import {
   type ReactNode,
 } from "react";
 import { getRajabWindow, todayKey, type RajabSettings } from "./dates";
+import { DEFAULT_SPECIALS, type SpecialDhikr } from "./special";
+import type { CustomDhikr } from "./custom-dhikr";
 
 export const STORAGE_KEY = "qarar-ashghi:v1";
 
@@ -50,6 +52,17 @@ export type StoreShape = {
   dhikrs: Dhikr[];
   days: Record<string, DayRecord>;
   amal: Record<string, boolean>;
+  /** بخش افزودنی «ذکرهای خاص» — کاملاً مستقل از پنج ذکر روزانهٔ ماه رجب */
+  specials: SpecialDhikr[];
+  /** شمارندهٔ هر ذکر خاص، به تفکیک روز: id → تاریخ → تعداد */
+  specialCounts: Record<string, Record<string, number>>;
+  /** بخش افزودنی «ذکرهای دلخواه» — کاملاً مستقل از روزانه و ذکرهای خاص */
+  customDhikrs: CustomDhikr[];
+  /** شمارندهٔ هر ذکر دلخواه، به تفکیک روز: id → تاریخ → تعداد */
+  customCounts: Record<string, Record<string, number>>;
+  /** داستان‌های خوانده‌شده و نشان‌شده (داستان/روایت) */
+  storyRead: Record<string, boolean>;
+  storySaved: Record<string, boolean>;
 };
 
 /** پنج ذکر اصلی — دقیقاً مطابق جدول ارائه‌شده */
@@ -131,6 +144,12 @@ function freshStore(): StoreShape {
     dhikrs: DEFAULT_DHIKRS,
     days: {},
     amal: {},
+    specials: DEFAULT_SPECIALS.map((s) => ({ ...s })),
+    specialCounts: {},
+    customDhikrs: [],
+    customCounts: {},
+    storyRead: {},
+    storySaved: {},
   };
 }
 
@@ -159,7 +178,45 @@ function migrate(raw: unknown): StoreShape {
       string,
       boolean
     >,
+    specials: mergeSpecials(s.specials),
+    specialCounts: (
+      s.specialCounts && typeof s.specialCounts === "object"
+        ? s.specialCounts
+        : {}
+    ) as Record<string, Record<string, number>>,
+    customDhikrs: Array.isArray(s.customDhikrs)
+      ? (s.customDhikrs.filter(
+          (x): x is CustomDhikr =>
+            !!x && typeof x === "object" && typeof x.id === "string" && typeof x.title === "string"
+        ))
+      : [],
+    customCounts: (
+      s.customCounts && typeof s.customCounts === "object"
+        ? s.customCounts
+        : {}
+    ) as Record<string, Record<string, number>>,
+    storyRead: (
+      s.storyRead && typeof s.storyRead === "object" ? s.storyRead : {}
+    ) as Record<string, boolean>,
+    storySaved: (
+      s.storySaved && typeof s.storySaved === "object" ? s.storySaved : {}
+    ) as Record<string, boolean>,
   };
+}
+
+/** دو ذکر خاصِ اصلی همیشه موجود می‌مانند؛ ذکرهای افزودهٔ کاربر هم حفظ می‌شوند */
+function mergeSpecials(incoming: unknown): SpecialDhikr[] {
+  const list = Array.isArray(incoming)
+    ? (incoming.filter(Boolean) as SpecialDhikr[])
+    : [];
+  const merged = DEFAULT_SPECIALS.map((def) => {
+    const found = list.find((x) => x && x.id === def.id);
+    return found ? { ...def, ...found } : { ...def };
+  });
+  const extra = list.filter(
+    (x) => x && x.id && !DEFAULT_SPECIALS.some((d) => d.id === x.id)
+  );
+  return [...merged, ...extra];
 }
 
 type Ctx = {
@@ -178,6 +235,35 @@ type Ctx = {
   resetAll: () => void;
   clearDays: () => void;
   dayRecord: (date: string) => DayRecord | undefined;
+  /* ---- ذکرهای خاص (افزودنی) ---- */
+  specials: SpecialDhikr[];
+  specialCounts: Record<string, Record<string, number>>;
+  specialBump: (id: string, delta: number, date?: string) => void;
+  specialSet: (id: string, value: number, date?: string) => void;
+  specialResetDay: (id: string, date?: string) => void;
+  specialClearAll: (id: string) => void;
+  addSpecial: (s: Omit<SpecialDhikr, "id">) => void;
+  updateSpecial: (id: string, patch: Partial<SpecialDhikr>) => void;
+  removeSpecial: (id: string) => void;
+  /* ---- ذکرهای دلخواه (افزودنی) ---- */
+  customDhikrs: CustomDhikr[];
+  customCounts: Record<string, Record<string, number>>;
+  addCustomDhikr: (
+    item: Omit<CustomDhikr, "id" | "createdAt" | "startDate"> & {
+      startDate?: string;
+    }
+  ) => string;
+  updateCustomDhikr: (id: string, patch: Partial<CustomDhikr>) => void;
+  removeCustomDhikr: (id: string) => void;
+  customBump: (id: string, delta: number, date?: string) => void;
+  customSet: (id: string, value: number, date?: string) => void;
+  customResetDay: (id: string, date?: string) => void;
+  customClearHistory: (id: string) => void;
+  /* ---- داستان‌ها و روایات (افزودنی) ---- */
+  storyRead: Record<string, boolean>;
+  storySaved: Record<string, boolean>;
+  toggleStoryRead: (id: string) => void;
+  toggleStorySaved: (id: string) => void;
 };
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -332,6 +418,193 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setStore((prev) => ({ ...prev, days: {} }));
   }, []);
 
+  /* ---------- ذکرهای خاص (بخش افزودنی) ---------- */
+
+  const patchSpecial = useCallback(
+    (id: string, date: string, fn: (cur: number) => number) => {
+      setStore((prev) => {
+        const per = prev.specialCounts[id] ?? {};
+        const cur = per[date] ?? 0;
+        return {
+          ...prev,
+          specialCounts: {
+            ...prev.specialCounts,
+            [id]: { ...per, [date]: Math.max(0, fn(cur)) },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const specialBump = useCallback(
+    (id: string, delta: number, date = today) => {
+      patchSpecial(id, date, (cur) => cur + delta);
+    },
+    [patchSpecial, today]
+  );
+
+  const specialSet = useCallback(
+    (id: string, value: number, date = today) => {
+      patchSpecial(id, date, () => Math.max(0, Math.round(value) || 0));
+    },
+    [patchSpecial, today]
+  );
+
+  const specialResetDay = useCallback(
+    (id: string, date = today) => {
+      patchSpecial(id, date, () => 0);
+    },
+    [patchSpecial, today]
+  );
+
+  const specialClearAll = useCallback((id: string) => {
+    setStore((prev) => {
+      const next = { ...prev.specialCounts };
+      delete next[id];
+      return { ...prev, specialCounts: next };
+    });
+  }, []);
+
+  const addSpecial = useCallback((s: Omit<SpecialDhikr, "id">) => {
+    setStore((prev) => ({
+      ...prev,
+      specials: [
+        ...prev.specials,
+        { ...s, id: `special-${Date.now().toString(36)}` },
+      ],
+    }));
+  }, []);
+
+  const updateSpecial = useCallback((id: string, patch: Partial<SpecialDhikr>) => {
+    setStore((prev) => ({
+      ...prev,
+      specials: prev.specials.map((x) => (x.id === id ? { ...x, ...patch } : x)),
+    }));
+  }, []);
+
+  const removeSpecial = useCallback((id: string) => {
+    setStore((prev) => {
+      const next = { ...prev.specialCounts };
+      delete next[id];
+      return {
+        ...prev,
+        specials: prev.specials.filter((x) => x.id !== id),
+        specialCounts: next,
+      };
+    });
+  }, []);
+
+  /* ---------- ذکرهای دلخواه (بخش افزودنی) ---------- */
+
+  const addCustomDhikr = useCallback(
+    (
+      item: Omit<CustomDhikr, "id" | "createdAt" | "startDate"> & {
+        startDate?: string;
+      }
+    ) => {
+      const id = `cd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const entry: CustomDhikr = {
+        ...item,
+        id,
+        createdAt: Date.now(),
+        startDate: item.startDate || today,
+      };
+      setStore((prev) => ({
+        ...prev,
+        customDhikrs: [entry, ...prev.customDhikrs],
+      }));
+      return id;
+    },
+    [today]
+  );
+
+  const updateCustomDhikr = useCallback(
+    (id: string, patch: Partial<CustomDhikr>) => {
+      setStore((prev) => ({
+        ...prev,
+        customDhikrs: prev.customDhikrs.map((x) =>
+          x.id === id ? { ...x, ...patch } : x
+        ),
+      }));
+    },
+    []
+  );
+
+  const removeCustomDhikr = useCallback((id: string) => {
+    setStore((prev) => {
+      const next = { ...prev.customCounts };
+      delete next[id];
+      return {
+        ...prev,
+        customDhikrs: prev.customDhikrs.filter((x) => x.id !== id),
+        customCounts: next,
+      };
+    });
+  }, []);
+
+  const patchCustom = useCallback(
+    (id: string, date: string, fn: (cur: number) => number) => {
+      setStore((prev) => {
+        const per = prev.customCounts[id] ?? {};
+        const cur = per[date] ?? 0;
+        return {
+          ...prev,
+          customCounts: {
+            ...prev.customCounts,
+            [id]: { ...per, [date]: Math.max(0, fn(cur)) },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const customBump = useCallback(
+    (id: string, delta: number, date = today) => {
+      patchCustom(id, date, (cur) => cur + delta);
+    },
+    [patchCustom, today]
+  );
+
+  const customSet = useCallback(
+    (id: string, value: number, date = today) => {
+      patchCustom(id, date, () => Math.max(0, Math.round(value) || 0));
+    },
+    [patchCustom, today]
+  );
+
+  const customResetDay = useCallback(
+    (id: string, date = today) => {
+      patchCustom(id, date, () => 0);
+    },
+    [patchCustom, today]
+  );
+
+  const customClearHistory = useCallback((id: string) => {
+    setStore((prev) => {
+      const next = { ...prev.customCounts };
+      delete next[id];
+      return { ...prev, customCounts: next };
+    });
+  }, []);
+
+  /* ---------- داستان‌ها و روایات (بخش افزودنی) ---------- */
+
+  const toggleStoryRead = useCallback((id: string) => {
+    setStore((prev) => ({
+      ...prev,
+      storyRead: { ...prev.storyRead, [id]: !prev.storyRead[id] },
+    }));
+  }, []);
+
+  const toggleStorySaved = useCallback((id: string) => {
+    setStore((prev) => ({
+      ...prev,
+      storySaved: { ...prev.storySaved, [id]: !prev.storySaved[id] },
+    }));
+  }, []);
+
   const value: Ctx = {
     ready,
     store,
@@ -348,6 +621,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     resetAll,
     clearDays,
     dayRecord,
+    specials: store.specials,
+    specialCounts: store.specialCounts,
+    specialBump,
+    specialSet,
+    specialResetDay,
+    specialClearAll,
+    addSpecial,
+    updateSpecial,
+    removeSpecial,
+    customDhikrs: store.customDhikrs,
+    customCounts: store.customCounts,
+    addCustomDhikr,
+    updateCustomDhikr,
+    removeCustomDhikr,
+    customBump,
+    customSet,
+    customResetDay,
+    customClearHistory,
+    storyRead: store.storyRead,
+    storySaved: store.storySaved,
+    toggleStoryRead,
+    toggleStorySaved,
   };
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;

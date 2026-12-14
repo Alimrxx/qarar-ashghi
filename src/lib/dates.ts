@@ -7,6 +7,16 @@ export function fa(input: number | string): string {
   return String(input).replace(/[0-9]/g, (d) => FA_DIGITS[Number(d)]);
 }
 
+/** تبدیل ورودی شامل ارقام فارسی، عربی یا لاتین به عدد صحیح نامنفی (یا NaN اگر خالی باشد) */
+export function parseDigits(input: string): number {
+  const normalized = String(input)
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[^\d]/g, "");
+  if (!normalized) return Number.NaN;
+  return Number(normalized);
+}
+
 export const JALALI_MONTHS = [
   "فروردین",
   "اردیبهشت",

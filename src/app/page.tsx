@@ -1,9 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
-import { motion } from "framer-motion";
-import { ArrowLeft, CalendarDays, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowLeft,
+  BookOpen,
+  CalendarDays,
+  HeartHandshake,
+  RefreshCw,
+  Sparkles,
+} from "lucide-react";
 import { useStore, daySummary, dhikrProgress } from "@/lib/store";
 import {
   fa,
@@ -14,7 +21,33 @@ import {
   WEEKDAYS,
 } from "@/lib/dates";
 import { HADITHS } from "@/lib/content";
+import { IMAM_ALI_SAYINGS } from "@/lib/special";
 import { Bar, Islimi, Reveal, SectionHead, Skeleton } from "@/components/ui";
+
+/** نشان ذوالفقار — شمایلِ تیغِ دوشاخ */
+function Zulfiqar({ className = "h-8 w-8" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+      <path
+        d="M16 1.5 L19.4 10.5 L17.4 13.4 L19.4 16.3 L16 25 L12.6 16.3 L14.6 13.4 L12.6 10.5 Z"
+        fill="currentColor"
+        opacity="0.92"
+      />
+      <path
+        d="M9.5 25.6 H22.5"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M16 25.6 V30.5"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 function Ring({ value }: { value: number }) {
   const r = 54;
@@ -106,6 +139,13 @@ export default function HomePage() {
   const { rajab, now } = data;
   const pctOverall = ready ? `${fa(Math.round(data.overall * 100))}٪` : "—";
   const pctToToday = ready ? `${fa(Math.round(data.toToday * 100))}٪` : "—";
+
+  /* هر بار که کاربر وارد سایت شود، سخنی تازه از امیرالمؤمنین(ع) */
+  const [sayIdx, setSayIdx] = useState(0);
+  useEffect(() => {
+    setSayIdx(Math.floor(Math.random() * IMAM_ALI_SAYINGS.length));
+  }, []);
+  const saying = IMAM_ALI_SAYINGS[sayIdx];
   const dayLabel =
     rajab.status === "active"
       ? `روز ${fa(rajab.currentDay)} رجب`
@@ -118,7 +158,7 @@ export default function HomePage() {
       {/* ================= HERO ================= */}
       <section className="relative isolate overflow-hidden bg-[#04231a]">
         <img
-          src="images/najaf-hero.jpg"
+          src="/images/najaf-hero.jpg"
           alt="حرم مطهر امیرالمؤمنین علی(ع) در نجف اشرف"
           className="absolute inset-0 h-full w-full object-cover object-center"
           loading="eager"
@@ -138,9 +178,9 @@ export default function HomePage() {
             background: "linear-gradient(to top, var(--bg), transparent)",
           }}
         />
-        <div className="grain absolute inset-0 opacity-40" />
+        <div className="grain pointer-events-none absolute inset-0 opacity-40" />
 
-        <div className="relative mx-auto max-w-[1280px] px-4 pb-24 pt-28 sm:px-6 lg:pb-28 lg:pt-36">
+        <div className="relative mx-auto max-w-[1280px] px-4 pb-24 pt-16 sm:px-6 sm:pt-20 lg:pb-28 lg:pt-24">
           <div className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
             {/* ستون تیتر */}
             <div>
@@ -210,6 +250,13 @@ export default function HomePage() {
                     size={17}
                     className="transition-transform duration-300 group-hover:-translate-x-1"
                   />
+                </Link>
+                <Link
+                  href="/zekrhaye-khas"
+                  className="flex items-center gap-2 rounded-full border border-[#c9a227]/60 px-7 py-3.5 text-[15px] font-bold text-[#e9c766] backdrop-blur-sm transition-all duration-300 hover:bg-[#c9a227]/15"
+                >
+                  <Sparkles size={16} />
+                  ذکرهای خاص
                 </Link>
                 <Link
                   href="/taqvim"
@@ -301,6 +348,81 @@ export default function HomePage() {
               <Skeleton className="h-[440px] rounded-[28px] bg-[#efe6d5]/10" />
             )}
           </div>
+
+          {/* ===== سخن امیرالمؤمنین علی(ع) — هر بار یک سخن تازه ===== */}
+          <motion.div
+            initial={{ opacity: 0, y: 22 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.85, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-12"
+          >
+            <div className="relative overflow-hidden rounded-3xl border border-[#c9a227]/40 bg-[#04231a]/60 px-5 py-5 backdrop-blur-md sm:px-8 sm:py-6">
+              <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-[#e9c766]/70 to-transparent" />
+              <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+                <div className="flex shrink-0 items-center gap-3 lg:w-[190px] lg:flex-col lg:items-start">
+                  <Zulfiqar className="h-9 w-9 text-[#e9c766]" />
+                  <div>
+                    <div className="text-[11px] font-bold leading-5 tracking-[0.16em] text-[#e9c766]">
+                      سخن امیرالمؤمنین علی(ع)
+                    </div>
+                    <div className="num mt-1 text-[11px] text-[#a9bdb4]">
+                      هر بار، سخنی تازه — {fa(sayIdx + 1)} از{" "}
+                      {fa(IMAM_ALI_SAYINGS.length)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="h-px w-full shrink-0 bg-[#efe6d5]/12 lg:h-auto lg:w-px" />
+
+                <div className="min-w-0 flex-1">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={sayIdx}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{
+                        duration: 0.45,
+                        ease: [0.16, 1, 0.3, 1],
+                      }}
+                    >
+                      <p
+                        dir="rtl"
+                        lang="ar"
+                        className="font-arabic text-right text-[clamp(1.15rem,3vw,1.75rem)] leading-[2.2] text-[#f7f2e8]"
+                      >
+                        {saying.ar}
+                      </p>
+                      <p className="mt-3 text-[13.5px] leading-8 text-[#cfe0d8]">
+                        {saying.fa}
+                      </p>
+                      <p className="mt-2 text-[11.5px] font-bold text-[#c9a227]">
+                        {saying.source}
+                      </p>
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-3 lg:flex-col lg:items-stretch">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSayIdx((i) => (i + 1) % IMAM_ALI_SAYINGS.length)
+                    }
+                    className="flex items-center justify-center gap-2 rounded-full border border-[#c9a227]/60 px-5 py-2.5 text-[13px] font-bold text-[#e9c766] transition-all duration-300 hover:bg-[#c9a227]/15"
+                  >
+                    <RefreshCw size={14} /> سخنی دیگر
+                  </button>
+                  <Link
+                    href="/zekrhaye-khas"
+                    className="flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[13px] text-[#a9bdb4] transition-colors hover:text-[#f7f2e8]"
+                  >
+                    همهٔ سخنان <ArrowLeft size={14} />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </motion.div>
         </div>
       </section>
 
@@ -454,67 +576,134 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ================= احادیث ================= */}
-      <section className="relative mt-24 overflow-hidden">
-        <div className="relative">
+      {/* ================= ذکر روز و احادیث ================= */}
+      <section className="mx-auto mt-24 max-w-[1280px] px-4 sm:px-6">
+        {/* بنر ذکر روز — ارتفاع متناسب با محتوا و کاملاً جدا از کارت‌های پایین */}
+        <div className="relative isolate overflow-hidden rounded-3xl border border-[#c9a227]/35 bg-[#04231a] px-6 py-10 sm:px-10 sm:py-12">
           <img
-            src="images/shrine-carpets.jpg"
+            src="/images/shrine-carpets.jpg"
             alt="صحن و کاشی‌کاری مسجد تاریخی"
-            className="h-[420px] w-full object-cover"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
             loading="lazy"
           />
           <div
-            className="absolute inset-0"
+            className="pointer-events-none absolute inset-0"
             style={{
               background:
-                "linear-gradient(to bottom, rgba(4,35,26,0.92), rgba(4,35,26,0.78) 45%, rgba(4,35,26,0.96))",
+                "linear-gradient(to left, rgba(4,35,26,0.92) 0%, rgba(4,35,26,0.8) 55%, rgba(4,35,26,0.68) 100%)",
             }}
           />
-          <div className="absolute inset-0 flex items-center">
-            <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6">
-              <Reveal>
-                <div className="max-w-2xl">
-                  <span className="text-[11px] font-bold tracking-[0.3em] text-[#e9c766]">
-                    ذکر روز
-                  </span>
-                  <p className="mt-4 font-arabic text-right text-[clamp(1.4rem,4vw,2.4rem)] leading-[2] text-[#f7f2e8]">
-                    {HADITHS[0].text}
-                  </p>
-                  <Islimi className="mt-5 h-7 w-40" />
-                  <p className="mt-3 text-[13px] text-[#c9d9d2]">
-                    {HADITHS[0].source}
-                  </p>
-                </div>
-              </Reveal>
-            </div>
+          <div className="relative z-10 max-w-2xl">
+            <Reveal>
+              <span className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.25em] text-[#e9c766]">
+                <span className="h-px w-7 bg-[#c9a227]" />
+                ذکر روز
+              </span>
+              <p
+                dir="rtl"
+                lang="ar"
+                className="mt-3 font-arabic text-right text-[clamp(1.35rem,3.4vw,2.2rem)] leading-[2] text-[#f7f2e8]"
+              >
+                {HADITHS[0].text}
+              </p>
+              <Islimi className="mt-4 h-6 w-36" />
+              <p className="mt-2.5 text-[12.5px] text-[#c9d9d2]">
+                {HADITHS[0].source}
+              </p>
+            </Reveal>
           </div>
         </div>
 
-        {/* شبکهٔ احادیث */}
-        <div className="mx-auto -mt-16 max-w-[1280px] px-4 pb-4 sm:px-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {HADITHS.slice(1, 5).map((h, i) => (
-              <Reveal key={h.source + i} delay={i * 0.08}>
-                <figure className="glass h-full rounded-2xl p-5 transition-all duration-500 hover:-translate-y-1 hover:border-[#c9a227]/50">
-                  <span className="num text-[11px] font-bold text-[#c9a227]">
-                    {fa(String(i + 1).padStart(2, "0"))}
-                  </span>
-                  <blockquote className="mt-3 text-[14px] leading-8">
-                    {h.source.includes("قرآن") ? (
-                      <span className="font-arabic text-[17px] leading-9">
-                        {h.text}
-                      </span>
-                    ) : (
-                      h.text
-                    )}
-                  </blockquote>
-                  <figcaption className="mt-3 border-t border-dashed border-[var(--line)] pt-3 text-[11.5px] text-[var(--fg-2)]">
-                    {h.source}
-                  </figcaption>
-                </figure>
-              </Reveal>
-            ))}
-          </div>
+        {/* شبکهٔ احادیث — با فاصلهٔ تمیز و بدون هم‌پوشانی با عکس بالا */}
+        <div className="relative z-10 mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {HADITHS.slice(1, 5).map((h, i) => (
+            <Reveal key={h.source + i} delay={i * 0.08}>
+              <figure className="flex h-full flex-col rounded-2xl border border-[var(--line)] bg-[var(--panel-solid)] p-5 shadow-[0_12px_30px_-24px_rgba(7,59,44,0.45)] transition-all duration-500 hover:-translate-y-1 hover:border-[#c9a227]/55">
+                <span className="num text-[11px] font-bold text-[#c9a227]">
+                  {fa(String(i + 1).padStart(2, "0"))}
+                </span>
+                <blockquote
+                  dir="rtl"
+                  lang="ar"
+                  className="mt-3 flex-1 font-arabic text-[17px] leading-9 text-[var(--fg)]"
+                >
+                  {h.text}
+                </blockquote>
+                <figcaption className="mt-3 border-t border-dashed border-[var(--line)] pt-3 text-[11.5px] text-[var(--fg-2)]">
+                  {h.source}
+                </figcaption>
+              </figure>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      {/* ================= بخش‌های تازه: ذکرهای دلخواه و داستان‌ها ================= */}
+      <section className="mx-auto mt-20 max-w-[1280px] px-4 sm:px-6">
+        <div className="grid gap-5 md:grid-cols-2">
+          <Reveal>
+            <Link
+              href="/zekrhaye-delkhah"
+              className="group relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-[#c9a227]/35 bg-[var(--panel-solid)] p-6 transition-all duration-500 hover:-translate-y-1 hover:border-[#c9a227] sm:p-7"
+            >
+              <div className="tile-pattern pointer-events-none absolute inset-0 opacity-[0.06]" />
+              <div className="relative">
+                <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#c9a227]/40 bg-[#c9a227]/12 text-[#8a6e1c] dark:text-[#e9c766]">
+                  <HeartHandshake size={20} />
+                </div>
+                <h3 className="mt-4 text-[19px] font-extrabold">
+                  ذکرهای دلخواه و چله‌های شخصی
+                </h3>
+                <p className="mt-2 text-[13.5px] leading-7 text-[var(--fg-2)]">
+                  هر ذکری که دوست دارید با تعداد و روزهای دلخواه اضافه کنید، یا
+                  از میان ۱۴ ذکر آماده (صلوات، ذکر یونسیه، تسبیحات حضرت زهرا و…)
+                  تنها با یک کلیک انتخاب کنید.
+                </p>
+              </div>
+              <div className="relative mt-5 inline-flex items-center gap-1.5 text-[13.5px] font-bold text-[#0e5c46] dark:text-[#e9c766]">
+                ورود به ذکرهای دلخواه
+                <ArrowLeft
+                  size={15}
+                  className="transition-transform duration-300 group-hover:-translate-x-1"
+                />
+              </div>
+            </Link>
+          </Reveal>
+
+          <Reveal delay={0.08}>
+            <Link
+              href="/dastanha"
+              className="group relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-[#c9a227]/35 bg-gradient-to-bl from-[#073b2c] to-[#04231a] p-6 text-[#efe6d5] transition-all duration-500 hover:-translate-y-1 hover:border-[#e9c766] sm:p-7"
+            >
+              <img
+                src="/images/mashhad.jpg"
+                alt="حرم مطهر امام رضا (ع)"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20 transition-transform duration-700 group-hover:scale-105"
+                loading="lazy"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#04231a]/92 via-[#04231a]/78 to-[#04231a]/55" />
+              <div className="relative">
+                <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#e9c766]/40 bg-[#c9a227]/15 text-[#e9c766]">
+                  <BookOpen size={20} />
+                </div>
+                <h3 className="mt-4 text-[19px] font-extrabold text-[#f7f2e8]">
+                  داستان‌ها و روایات اهل‌بیت (ع)
+                </h3>
+                <p className="mt-2 text-[13.5px] leading-7 text-[#c2d4cc]">
+                  مجموعه‌ای خواندنی و مستند از داستان‌ها و روایت‌های امام علی
+                  (ع)، امام رضا (ع)، پیامبر اکرم (ص) و دیگر امامان همراه با
+                  منبع و امکان نشان‌کردن.
+                </p>
+              </div>
+              <div className="relative mt-5 inline-flex items-center gap-1.5 text-[13.5px] font-bold text-[#e9c766]">
+                مطالعهٔ داستان‌ها و روایات
+                <ArrowLeft
+                  size={15}
+                  className="transition-transform duration-300 group-hover:-translate-x-1"
+                />
+              </div>
+            </Link>
+          </Reveal>
         </div>
       </section>
 
@@ -523,22 +712,22 @@ export default function HomePage() {
         <SectionHead
           eyebrow="SHRINES"
           title="خانه‌های خدا روی زمین"
-          desc="سه حرمت اهل‌بیت(ع) که نام‌شان با ماه رجب گره خورده است."
+          desc="سه حرم مطهر اهل‌بیت(ع) که نام‌شان با ماه رجب گره خورده است."
         />
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {[
             {
-              src: "images/najaf-hero.jpg",
+              src: "/images/najaf-hero.jpg",
               t: "حرم امیرالمؤمنین علی(ع)",
               s: "نجف اشرف",
             },
             {
-              src: "images/karbala.jpg",
+              src: "/images/karbala.jpg",
               t: "حرم امام حسین(ع)",
               s: "کربلای معلّی",
             },
             {
-              src: "images/mashhad.jpg",
+              src: "/images/mashhad.jpg",
               t: "حرم امام رضا(ع)",
               s: "مشهد مقدس",
             },

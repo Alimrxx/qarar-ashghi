@@ -2,26 +2,36 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Menu, X, Moon, Sun } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { fa } from "@/lib/dates";
 
-export const NAV_ITEMS = [
-  { href: "/", label: "ماه رجب" },
-  { href: "/roozane", label: "روزانه ماه رجب" },
-  { href: "/taqvim", label: "تقویم و تاریخچه" },
-  { href: "/gozaresh", label: "گزارش پیشرفت" },
-  { href: "/aamal", label: "اعمال و مناسبت‌ها" },
-  { href: "/settings", label: "تنظیمات" },
+export type NavItem = {
+  href: string;
+  label: string;
+  shortLabel: string;
+};
+
+export const NAV_ITEMS: NavItem[] = [
+  { href: "/", label: "ماه رجب", shortLabel: "ماه رجب" },
+  { href: "/roozane", label: "روزانه ماه رجب", shortLabel: "روزانه" },
+  { href: "/zekrhaye-khas", label: "ذکرهای خاص", shortLabel: "ذکرهای خاص" },
+  { href: "/zekrhaye-delkhah", label: "ذکرهای دلخواه", shortLabel: "ذکرهای دلخواه" },
+  { href: "/dastanha", label: "داستان‌ها و روایات", shortLabel: "داستان‌ها" },
+  { href: "/taqvim", label: "تقویم و تاریخچه", shortLabel: "تقویم" },
+  { href: "/gozaresh", label: "گزارش پیشرفت", shortLabel: "گزارش" },
+  { href: "/aamal", label: "اعمال و مناسبت‌ها", shortLabel: "اعمال" },
+  { href: "/settings", label: "تنظیمات", shortLabel: "تنظیمات" },
 ];
 
-/** نشان هشت‌پر — نقش اسلیمیِ مربع‌وش (رب‌الهزب) */
+/** نشان هشت‌پر — نقش اسلیمیِ مربع‌وش (ربع‌الحزب) */
 export function Mark({ className = "h-8 w-8" }: { className?: string }) {
+  const gid = useId();
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id="mk-g" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#f2dd9b" />
           <stop offset="45%" stopColor="#c9a227" />
           <stop offset="100%" stopColor="#8a6e1c" />
@@ -30,19 +40,26 @@ export function Mark({ className = "h-8 w-8" }: { className?: string }) {
       <path
         d="M32 3 L46 18 L61 32 L46 46 L32 61 L18 46 L3 32 L18 18 Z"
         fill="none"
-        stroke="url(#mk-g)"
+        stroke={`url(#${gid})`}
         strokeWidth="2.4"
         strokeLinejoin="round"
       />
       <path
         d="M18 18 H46 V46 H18 Z"
         fill="none"
-        stroke="url(#mk-g)"
+        stroke={`url(#${gid})`}
         strokeWidth="1.6"
         opacity="0.85"
       />
-      <circle cx="32" cy="32" r="9.5" fill="none" stroke="url(#mk-g)" strokeWidth="1.6" />
-      <circle cx="32" cy="32" r="3.2" fill="url(#mk-g)" />
+      <circle
+        cx="32"
+        cy="32"
+        r="9.5"
+        fill="none"
+        stroke={`url(#${gid})`}
+        strokeWidth="1.6"
+      />
+      <circle cx="32" cy="32" r="3.2" fill={`url(#${gid})`} />
     </svg>
   );
 }
@@ -54,7 +71,7 @@ export function Nav() {
   const [solid, setSolid] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setSolid(window.scrollY > 24);
+    const onScroll = () => setSolid(window.scrollY > 16);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -70,38 +87,38 @@ export function Nav() {
   }, [open]);
 
   const dark = ready && store.settings.theme === "dark";
-  // در صفحهٔ اصلی و بالای صفحه، منو روی تصویر حرم قرار می‌گیرد
-  const overHero = pathname === "/" && !solid;
 
   return (
     <header className="fixed inset-x-0 top-0 z-50">
       <div
-        className={`relative z-50 transition-all duration-500 ${
+        className={`relative z-50 border-b border-[var(--line)] bg-[var(--bg)]/92 backdrop-blur-xl transition-shadow duration-300 ${
           solid
-            ? "border-b border-[var(--line)] bg-[var(--bg)]/88 backdrop-blur-xl shadow-[0_10px_30px_-24px_rgba(7,59,44,0.7)]"
-            : "border-b border-transparent bg-transparent"
+            ? "shadow-[0_12px_32px_-22px_rgba(7,59,44,0.65)]"
+            : "shadow-[0_4px_20px_-18px_rgba(7,59,44,0.35)]"
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-3 px-4 sm:px-6">
-          <Link href="/" className="group flex items-center gap-2.5 shrink-0">
-            <Mark className="h-8 w-8 transition-transform duration-500 group-hover:rotate-45" />
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-4 lg:gap-3 lg:px-6">
+          {/* لوگو — سمت راست */}
+          <Link
+            href="/"
+            className="group flex shrink-0 items-center gap-2 lg:gap-2.5"
+          >
+            <Mark className="h-7 w-7 transition-transform duration-500 group-hover:rotate-45 lg:h-8 lg:w-8" />
             <span className="flex flex-col leading-none">
-              <span
-                className="text-[17px] font-extrabold tracking-tight"
-                style={{ color: overHero ? "#EFE6D5" : "var(--fg)" }}
-              >
+              <span className="text-[15px] font-extrabold tracking-tight text-[var(--fg)] lg:text-[17px]">
                 قرار عاشقی
               </span>
-              <span
-                className="mt-0.5 text-[10px] tracking-[0.22em]"
-                style={{ color: "#C9A227" }}
-              >
+              <span className="mt-0.5 hidden text-[9.5px] tracking-[0.2em] text-[#c9a227] sm:block">
                 MAH-E-RAJAB
               </span>
             </span>
           </Link>
 
-          <nav className="mx-auto hidden items-center gap-1 lg:flex">
+          {/* منوی اصلی وسط — بدون نیاز به منوی سه‌خطی در تبلت، لپ‌تاپ و دسکتاپ */}
+          <nav
+            aria-label="منوی اصلی"
+            className="no-scrollbar mx-auto hidden min-w-0 items-center gap-0.5 overflow-x-auto rounded-full border border-[var(--line)] bg-[var(--panel)] px-1.5 py-1 md:flex lg:gap-1"
+          >
             {NAV_ITEMS.map((it) => {
               const active =
                 it.href === "/"
@@ -111,53 +128,54 @@ export function Nav() {
                 <Link
                   key={it.href}
                   href={it.href}
-                  className={`relative rounded-full px-3.5 py-2 text-[13.5px] font-medium transition-colors duration-300 ${
+                  aria-current={active ? "page" : undefined}
+                  className={`relative shrink-0 whitespace-nowrap rounded-full px-1.5 py-1.5 text-[11.5px] transition-all duration-200 lg:px-3 lg:text-[12.5px] xl:px-2.5 2xl:px-3.5 2xl:text-[13px] ${
                     active
-                      ? overHero
-                        ? "text-[#f7f2e8]"
-                        : "text-[var(--fg)]"
-                      : overHero
-                        ? "text-[#a9bdb4] hover:text-[#f7f2e8]"
-                        : "text-[var(--fg-2)] hover:text-[var(--fg)]"
+                      ? "bg-[#c9a227]/16 font-bold text-[#073b2c] shadow-[inset_0_0_0_1px_rgba(201,162,39,0.5)] dark:text-[#e9c766]"
+                      : "font-medium text-[var(--fg-2)] hover:bg-[#0e5c46]/[0.07] hover:text-[var(--fg)] dark:hover:bg-[#efe6d5]/[0.07]"
                   }`}
                 >
-                  {it.label}
+                  <span className="xl:hidden">{it.shortLabel}</span>
+                  <span className="hidden xl:inline">{it.label}</span>
                   {active && (
-                    <span className="absolute inset-x-3 -bottom-0.5 h-px bg-gradient-to-r from-transparent via-[#c9a227] to-transparent" />
+                    <span className="absolute inset-x-2.5 -bottom-0.5 h-px bg-gradient-to-r from-transparent via-[#c9a227] to-transparent" />
                   )}
                 </Link>
               );
             })}
           </nav>
 
-          <div className="mr-auto flex items-center gap-2 lg:mr-0">
+          {/* دکمه‌های سمت چپ */}
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() =>
-                setSettings({ theme: dark ? "light" : "dark" })
-              }
+              onClick={() => setSettings({ theme: dark ? "light" : "dark" })}
               aria-label={dark ? "حالت روشن" : "حالت تاریک"}
-              className="grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] text-[var(--fg-2)] transition-all duration-300 hover:border-[#c9a227] hover:text-[#c9a227]"
+              title={dark ? "تغییر به حالت روشن" : "تغییر به حالت تاریک"}
+              className="grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--panel)] text-[var(--fg-2)] transition-all duration-300 hover:border-[#c9a227] hover:text-[#c9a227]"
             >
               {dark ? <Sun size={16} /> : <Moon size={16} />}
             </button>
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
-              aria-label="منو"
-              className="grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] text-[var(--fg)] lg:hidden"
+              aria-label={open ? "بستن منو" : "باز کردن منو"}
+              aria-expanded={open}
+              className="grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--panel)] text-[var(--fg)] md:hidden"
             >
               {open ? <X size={17} /> : <Menu size={17} />}
             </button>
           </div>
         </div>
-        <div className="gold-rule opacity-70" />
+        <div className="gold-rule opacity-75" />
       </div>
 
-      {/* منوی موبایل */}
+      {/* منوی موبایل (فقط صفحه‌های کوچک‌تر از ۷۶۸ پیکسل) */}
       <div
-        className={`fixed inset-0 z-40 lg:hidden ${
-          open ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+        className={`fixed inset-0 z-40 md:hidden ${
+          open
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0"
         } transition-opacity duration-300`}
       >
         <div
@@ -165,9 +183,10 @@ export function Nav() {
           onClick={() => setOpen(false)}
         />
         <nav
-          className={`absolute inset-x-0 top-16 origin-top px-4 pb-8 pt-4 transition-transform duration-400 ${
-            open ? "scale-y-100" : "scale-y-90"
-          } border-b border-[var(--line)] bg-[var(--bg)]`}
+          aria-label="منوی موبایل"
+          className={`absolute inset-x-0 top-16 max-h-[calc(100dvh-4rem)] origin-top overflow-y-auto border-b border-[var(--line)] bg-[var(--bg)] px-4 pb-8 pt-3 transition-transform duration-300 ${
+            open ? "scale-y-100" : "scale-y-95"
+          }`}
         >
           {NAV_ITEMS.map((it, i) => {
             const active =
@@ -177,8 +196,8 @@ export function Nav() {
                 key={it.href}
                 href={it.href}
                 onClick={() => setOpen(false)}
-                style={{ animationDelay: `${i * 45}ms` }}
-                className={`anim-rise flex items-center justify-between border-b border-[var(--line)] px-2 py-3.5 text-[15px] ${
+                style={{ animationDelay: `${i * 35}ms` }}
+                className={`anim-rise flex items-center justify-between border-b border-[var(--line)] px-2 py-3 text-[14.5px] last:border-0 ${
                   active ? "font-bold text-[#c9a227]" : "text-[var(--fg)]"
                 }`}
               >
@@ -198,6 +217,7 @@ export function Nav() {
 export function Footer() {
   const { store, ready } = useStore();
   const count = ready ? Object.keys(store.days).length : 0;
+  const customCount = ready ? store.customDhikrs.length : 0;
   return (
     <footer className="relative mt-20 overflow-hidden bg-[#061710] text-[#efe6d5]">
       <div className="gold-rule" />
@@ -210,16 +230,23 @@ export function Footer() {
               <span className="text-2xl font-extrabold">قرار عاشقی</span>
             </div>
             <p className="mt-4 text-[13.5px] leading-7 text-[#a9bdb4]">
-              ویژه‌برنامهٔ ماه مبارک رجب؛ ذکرشمار روزانه، تقویم و تاریخچه، گزارش
-              پیشرفت و اعمال این ماه. همهٔ اطلاعات شما روی همین دستگاه ذخیره
-              می‌شود و پس از رفرش صفحه از بین نمی‌رود.
+              ویژه‌برنامهٔ ماه مبارک رجب؛ ذکرشمار روزانه، ذکرهای خاص و دلخواه،
+              داستان‌ها و روایات، تقویم و تاریخچه، گزارش پیشرفت و اعمال این ماه.
+              همهٔ اطلاعات شما روی همین دستگاه ذخیره می‌شود و پس از رفرش صفحه از
+              بین نمی‌رود.
             </p>
           </div>
-          <div className="flex gap-10 text-[13px]">
+          <div className="flex flex-wrap gap-8 text-[13px] sm:gap-10">
             <div>
               <div className="text-[#c9a227]">روزهای ثبت‌شده</div>
               <div className="num mt-2 text-3xl font-extrabold">
                 {fa(count)}
+              </div>
+            </div>
+            <div>
+              <div className="text-[#c9a227]">ذکرهای دلخواه</div>
+              <div className="num mt-2 text-3xl font-extrabold">
+                {fa(customCount)}
               </div>
             </div>
             <div>
@@ -228,11 +255,24 @@ export function Footer() {
             </div>
           </div>
         </div>
+
         <div className="mt-10 h-px bg-gradient-to-l from-transparent via-[#c9a227]/50 to-transparent" />
-        <p className="mt-6 text-center text-[12px] text-[#7d918a]">
-          قرار عاشقی © {new Date().getFullYear()} — ساخته‌شده برای نزدیک‌تر شدن
-          به خداوند
-        </p>
+
+        <div className="mt-6 flex flex-col items-center gap-2.5 text-center">
+          <p className="text-[12px] text-[#7d918a]" suppressHydrationWarning>
+            قرار عاشقی © {fa(new Date().getFullYear())} — ساخته‌شده برای
+            نزدیک‌تر شدن به خداوند
+          </p>
+          <p className="inline-flex items-center gap-2 rounded-full border border-[#c9a227]/35 bg-[#c9a227]/[0.08] px-4 py-1.5 text-[13px] text-[#cfe0d8]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#e9c766]" />
+            <span>
+              سازنده{" "}
+              <strong className="font-extrabold text-[#e9c766]">
+                علی طلائی
+              </strong>
+            </span>
+          </p>
+        </div>
       </div>
     </footer>
   );

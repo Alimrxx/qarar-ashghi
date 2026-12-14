@@ -96,6 +96,14 @@
   font-feature-settings: "tnum";
 }
 
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* ---------- مواد و سطوح ---------- */
 
 @layer components {
@@ -209,12 +217,4 @@
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* تجربهٔ نصب‌شدنی و لمس‌محور در موبایل */
-@media (max-width: 640px) {
-  html, body { min-height: 100%; overscroll-behavior-y: contain; }
-  body { -webkit-tap-highlight-color: transparent; }
-  button, a, [role="button"] { touch-action: manipulation; }
-  input, textarea, select { font-size: 16px; }
 }

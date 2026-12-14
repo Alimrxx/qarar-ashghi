@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { Amiri, Vazirmatn } from "next/font/google";
 import { StoreProvider } from "@/lib/store";
 import { Nav, Footer } from "@/components/chrome";
-import { PwaRegister } from "@/components/pwa-register";
 import "./globals.css";
 
 const vazirmatn = Vazirmatn({
@@ -23,11 +22,17 @@ const amiri = Amiri({
 export const metadata: Metadata = {
   title: "قرار عاشقی | ویژه‌برنامهٔ ماه رجب",
   description:
-    "قرار عاشقی — ویژه‌برنامهٔ ماه مبارک رجب؛ ذکرشمار روزانه، تقویم و تاریخچه، گزارش پیشرفت، اعمال و مناسبت‌های ماه رجب.",
-  keywords: ["قرار عاشقی", "ماه رجب", "ذکرشمار", "تقویم قمری", "اعمال ماه رجب"],
-  manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "قرار عاشقی" },
-  icons: { icon: "/icons/icon-192.svg", apple: "/icons/icon-192.svg" },
+    "قرار عاشقی — ویژه‌برنامهٔ ماه مبارک رجب؛ ذکرشمار روزانه، ذکرهای خاص و دلخواه، داستان‌ها و روایات اهل‌بیت (ع)، تقویم و تاریخچه، گزارش پیشرفت و اعمال ماه رجب.",
+  keywords: [
+    "قرار عاشقی",
+    "ماه رجب",
+    "ذکرشمار",
+    "ذکرهای خاص",
+    "ذکرهای دلخواه",
+    "داستان‌های امامان",
+    "تقویم قمری",
+    "اعمال ماه رجب",
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -40,7 +45,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <body className="min-h-dvh antialiased">
         <StoreProvider>
-          <PwaRegister />
           <Nav />
           <div className="flex min-h-dvh flex-col pt-16">
             <main className="flex-1">{children}</main>
